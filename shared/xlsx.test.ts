@@ -5,19 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { toXlsx } from './xlsx.ts';
 
+// The reader is Python's openpyxl; skip where it isn't installed (e.g. a Windows dev PC).
+const PY = ['python3', 'python'].find((py) => { try { execFileSync(py, ['-c', 'import openpyxl'], { stdio: 'ignore' }); return true; } catch { return false; } });
+
 describe('xlsx export', () => {
   const rows = [
     { candidate_id: 'SRM020001', name: 'Asha <R> & "K"', total: 81.5, percentile: '92.40', mobile: '0412', formula: '=HYPERLINK("x")', empty: null },
     { candidate_id: 'SRM020002', name: 'Ravi\u0007', total: 0, percentile: '-3', mobile: '9000000001', formula: '+1', empty: '' },
   ];
 
-  it('is a zip that a spreadsheet library reads back: numbers as numbers, codes and formulas as text', () => {
+  it.skipIf(!PY)('is a zip that a spreadsheet library reads back: numbers as numbers, codes and formulas as text', () => {
     const dir = mkdtempSync(join(tmpdir(), 'xlsx-'));
     try {
       const file = join(dir, 'a.xlsx');
       writeFileSync(file, toXlsx(rows, 'Merit: SRM/2027'));
       // openpyxl is the strictest reader to hand; it refuses malformed OOXML.
-      const out = execFileSync('python3', ['-c', `
+      const out = execFileSync(PY!, ['-c', `
 import json, sys, openpyxl
 wb = openpyxl.load_workbook(sys.argv[1])
 ws = wb.active

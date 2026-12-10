@@ -164,7 +164,7 @@ r.put('/campus/attempts/:id/answers', need('campus-test:attempt'), async (req, r
 
 r.post('/campus/attempts/:id/events', need('campus-test:attempt'), async (req, res) => {
   const body = parse(
-    z.object({ events: z.array(z.object({ kind: z.enum(CLIENT_EVENT_KINDS), at: z.number(), detail: z.record(z.unknown()).optional() })).max(50) }),
+    z.object({ events: z.array(z.object({ kind: z.enum(CLIENT_EVENT_KINDS), at: z.number(), detail: z.record(z.string(), z.unknown()).optional() })).max(50) }),
     req.body,
   );
   const out = await tx(req, async (t) => recordEvents(t, await lockAttempt(t, req.params.id, req.p!), body.events));

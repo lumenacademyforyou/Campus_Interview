@@ -146,7 +146,7 @@ const registrationSchema = academicSchema.extend({
   gender: z.string().trim().max(30).nullable().optional(),
   resume: upload,
   photo: upload,
-  consents: z.object({ dataUse: z.literal(true, { errorMap: () => ({ message: 'Consent to data use is required' }) }), communications: z.boolean() }),
+  consents: z.object({ dataUse: z.literal(true, { error: 'Consent to data use is required' }), communications: z.boolean() }),
 });
 
 export async function eligibilityFor(t: Tx, drive: any, input: { collegeId: string; departmentId: string; degree: string; passingYear: number; aggregateValue: number; aggregateScale: 'percent' | 'cgpa10'; activeBacklogs: number; track: 'technical' | 'marketing' }) {
