@@ -51,11 +51,12 @@ export const Avatar = ({ name, className }: { name: string; className?: string }
 // ---------- controls ----------
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'tonal';
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-brand-600 text-white shadow-elev-1 hover:bg-brand-700 hover:shadow-glow disabled:bg-brand-200 disabled:shadow-none',
+  // Disabled is Material's quiet grey, so its label stays readable and it never looks like a pressed primary.
+  primary: 'bg-brand-600 text-white shadow-elev-1 hover:bg-brand-700 hover:shadow-glow disabled:bg-sunken disabled:text-faint disabled:shadow-none',
   tonal: 'bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:text-faint',
   secondary: 'bg-surface text-ink border border-line-strong hover:bg-sunken hover:border-brand-400 disabled:text-faint',
   ghost: 'text-brand-700 hover:bg-brand-50 disabled:text-faint',
-  danger: 'bg-status-red text-surface hover:opacity-90 disabled:opacity-50',
+  danger: 'bg-status-red text-surface hover:opacity-90 disabled:bg-sunken disabled:text-faint',
 };
 export function Button({ variant = 'primary', size = 'md', busy, icon, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; busy?: boolean; icon?: string }) {
   return (
@@ -117,10 +118,13 @@ export const Tag = ({ tone = 'grey', children }: { tone?: Tone; children: ReactN
   <span className={cx('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', TONE[tone])}>{children}</span>
 );
 
-export const StatTile = ({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone }) => (
+export const StatTile = ({ label, value, sub, tone, icon }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; icon?: string }) => (
   <div className="group relative animate-fade-up overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-elev-1 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-elev-3">
     <span aria-hidden className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-brand-gradient transition-transform duration-500 group-hover:scale-x-100" />
-    <div className="text-xs font-medium uppercase tracking-wider text-muted">{label}</div>
+    <div className="flex items-center justify-between gap-2">
+      <div className="text-xs font-medium uppercase tracking-wider text-muted">{label}</div>
+      {icon && <span className={cx('flex size-8 items-center justify-center rounded-full', TONE[tone ?? 'brand'])}><Icon name={icon} className="text-lg" /></span>}
+    </div>
     <div className={cx('mt-1.5 text-[28px] font-semibold leading-tight tabular-nums', tone && TONE[tone].split(' ')[1])}>{value}</div>
     {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
   </div>
@@ -243,7 +247,9 @@ export function DataTable<R>({ rows, columns, rowKey, onRow, empty = 'Nothing he
         </thead>
         <tbody>
           {sorted.length === 0 && (
-            <tr><td colSpan={columns.length + (onSelect ? 1 : 0)} className="px-3 py-12 text-center text-muted">{empty}</td></tr>
+            <tr><td colSpan={columns.length + (onSelect ? 1 : 0)} className="px-3 py-12 text-center text-muted">
+              <span className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-sunken"><Icon name="inbox" className="text-xl" /></span>{empty}
+            </td></tr>
           )}
           {sorted.map((r) => {
             const k = rowKey(r);

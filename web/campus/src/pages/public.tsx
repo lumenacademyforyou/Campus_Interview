@@ -35,8 +35,8 @@ export function DrivePage() {
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl"><span className="text-brand-gradient">{d.name}</span></h1>
             <p className="mt-2 max-w-2xl text-ink-soft">{d.description}</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            {d.registrationOpen ? <Link to="register"><Button size="lg">Register</Button></Link> : <Tag tone="amber">Registration is closed</Tag>}
+          <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
+            {d.registrationOpen ? <Link to="register"><Button size="lg" icon="how_to_reg" className="w-full">Register</Button></Link> : <Tag tone="amber">Registration is closed</Tag>}
             {d.registrationClosesAt && <span className="text-xs text-muted">Closes {fmtDateTime(d.registrationClosesAt)}</span>}
             <Link to="/sign-in" className="text-sm text-brand-700">Already registered? Sign in</Link>
           </div>
