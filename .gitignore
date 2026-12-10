@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+*.log
+.env
+# Confidential answer keys must never be committed (spec §0)
+**/answer-key*
+**/*key*.pdf
