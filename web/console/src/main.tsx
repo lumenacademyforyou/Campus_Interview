@@ -20,7 +20,6 @@ setSessionKey('console');
 document.documentElement.classList.add('dense');
 
 const NAV: { to: string; icon: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
-  { to: 'year', icon: 'calendar_month', label: 'Hiring year', perms: ['campus:manage'], el: <HiringYear />, group: 'Drive' },
   { to: 'overview', icon: 'dashboard', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
   { to: 'drives', icon: 'route', label: 'Drives', perms: ['campus:manage'], el: <Drives />, group: 'Drive' },
   { to: 'colleges', icon: 'school', label: 'Colleges', perms: ['campus:manage'], el: <Colleges />, group: 'Drive' },
@@ -36,6 +35,7 @@ const NAV: { to: string; icon: string; label: string; perms: string[]; el: React
   { to: 'decisions', icon: 'gavel', label: 'Decisions', perms: ['campus-decision:make'], el: <Decisions />, group: 'Interviews' },
   { to: 'offers', icon: 'workspace_premium', label: 'Offers', perms: ['campus-offer:issue'], el: <Offers />, group: 'Interviews' },
   { to: 'reports', icon: 'insights', label: 'Reports', perms: ['campus-result:read'], el: <Reports />, group: 'Insight' },
+  { to: 'year', icon: 'calendar_month', label: 'Hiring year', perms: ['campus:manage'], el: <HiringYear />, group: 'Admin' },
   { to: 'staff', icon: 'manage_accounts', label: 'Staff', perms: ['staff:manage'], el: <Staff />, group: 'Admin' },
   { to: 'audit', icon: 'history', label: 'Audit log', perms: ['audit:read'], el: <Audit />, group: 'Admin' },
   { to: 'profile', icon: 'badge', label: 'My profile', perms: [], el: <MyProfile />, group: 'Me' },
