@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Design tokens. Components use these names only: no raw hex, rgb() or hsl() outside this file. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --color-canvas: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-sunken: #eef0f6;
+  --color-line: #dfe3ec;
+  --color-line-strong: #c3c9d6;
+  --color-ink: #161b2e;
+  --color-ink-soft: #3a4157;
+  --color-muted: #646c82;
+  --color-faint: #8f96a8;
+
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #dfe3ff;
+  --color-brand-200: #c3c9ff;
+  --color-brand-500: #5b5ff0;
+  --color-brand-600: #4a46e0;
+  --color-brand-700: #3c36bf;
+  --color-brand-900: #211d6b;
+
+  --color-status-green: #138a4c;
+  --color-status-green-soft: #e3f6ec;
+  --color-status-red: #c93434;
+  --color-status-red-soft: #fde8e8;
+  --color-status-amber: #b26a00;
+  --color-status-amber-soft: #fff3dc;
+  --color-status-violet: #7a3fd1;
+  --color-status-violet-soft: #f1e8ff;
+  --color-status-blue: #1d64c9;
+  --color-status-blue-soft: #e4efff;
+  --color-status-grey: #737a8c;
+  --color-status-grey-soft: #eceef3;
+
+  --color-overlay: #0d1020cc;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-canvas text-ink font-sans antialiased; }
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+::selection { background: var(--color-brand-100); }
+
+/* The test screen: no text selection in the question pane, nothing printable. */
+.no-select { user-select: none; -webkit-user-select: none; }
+@media print { .test-screen { display: none !important; } body::after { content: "Printing is disabled during the test."; } }
+
+.watermark {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  background-image: var(--wm); background-repeat: repeat; opacity: 0.07;
+}

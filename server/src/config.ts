@@ -13,16 +13,20 @@ function loadSecret(): string {
   return readFileSync(file, 'utf8').trim();
 }
 
+// `--production` works on every shell; `NODE_ENV=production cmd` doesn't run under cmd.exe.
+const production = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+const port = Number(process.env.PORT ?? 4000);
+
 export const config = {
-  port: Number(process.env.PORT ?? 4000),
+  port,
   dataDir,
   dbDir: process.env.VITEST ? undefined : join(dataDir, 'pg'),
   uploadsDir: join(dataDir, 'uploads'),
   secret: loadSecret(),
-  production: process.env.NODE_ENV === 'production',
+  production,
   /** Show OTPs in API responses and logs. Never in production. */
-  devOtp: process.env.NODE_ENV !== 'production',
-  publicUrl: process.env.PUBLIC_URL ?? 'http://localhost:3005',
+  devOtp: !production,
+  publicUrl: process.env.PUBLIC_URL ?? (production ? `http://localhost:${port}` : 'http://localhost:3005'),
   defaultTenant: process.env.TENANT_SLUG ?? 'scored',
   jobs: !process.env.VITEST,
 };

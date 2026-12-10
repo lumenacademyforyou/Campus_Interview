@@ -1072,64 +1072,64 @@ Tick each item as it's done, and log it in `docs/project-log.md`.
 
 **Phase 1 — Foundation**
 
-- [ ] Migration: colleges, departments, drives, drive colleges, candidates, registrations, stage history (RLS, grants, composite FKs).
-- [ ] Roles `campus_admin`, `campus_coordinator`, `campus_proctor`, `campus_interviewer`, `candidate` and the §3 permissions; scope rules for proctors and interviewers; route matrix entries.
-- [ ] Feature flag `campus_recruitment` in `features.ts` and `featureGate`.
-- [ ] Drive, college and department API (§14.4) with tests.
-- [ ] Console: sidebar group, drive switcher, Drives list and wizard, Colleges and Departments (with CSV import).
+- [x] Migration: colleges, departments, drives, drive colleges, candidates, registrations, stage history (RLS, grants, composite FKs).
+- [x] Roles `campus_admin`, `campus_coordinator`, `campus_proctor`, `campus_interviewer`, `candidate` and the §3 permissions; scope rules for proctors and interviewers; route matrix entries.
+- [x] Feature flag `campus_recruitment` in `features.ts` and `featureGate`. *(Standalone build: `tenants.features` + `featureGate` in `server/src/http.ts`.)*
+- [x] Drive, college and department API (§14.4) with tests.
+- [x] Console: sidebar group, drive switcher, Drives list and wizard, Colleges and Departments (with CSV import).
 
 **Phase 2 — Registration and portal**
 
-- [ ] `web/apps/campus` entry (`WEB_APPS`, `dev:campus` on 3005, `APP_ACCEPTS.campus`), app shell and chrome.
-- [ ] Public drive page and registration wizard with OTP, eligibility, uploads and consent; Candidate ID allocation (`CCCDDNNNN`).
-- [ ] Candidate sign-in, Home timeline, Profile (edit and withdraw), Notifications.
-- [ ] Console Candidates list, bulk actions, Candidate 360 drawer.
-- [ ] Notifications: registration and eligibility templates on every enabled channel.
+- [x] `web/apps/campus` entry (`WEB_APPS`, `dev:campus` on 3005, `APP_ACCEPTS.campus`), app shell and chrome. *(Standalone build: `web/campus/` Vite entry; dev server on 3005.)*
+- [x] Public drive page and registration wizard with OTP, eligibility, uploads and consent; Candidate ID allocation (`CCCDDNNNN`).
+- [x] Candidate sign-in, Home timeline, Profile (edit and withdraw), Notifications.
+- [x] Console Candidates list, bulk actions, Candidate 360 drawer.
+- [x] Notifications: registration and eligibility templates on every enabled channel.
 
 **Phase 3 — Content and papers**
 
-- [ ] Exam targets `CAMPUS_TECH` and `CAMPUS_MKT`, topic trees (§6.5), `fixed_option_order` flag.
-- [ ] Import both sample papers with keys, notes and ranges, tagged `campus_sample`; build the practice papers.
-- [ ] `campusPatterns.ts` (§6.3) in `PATTERNS`, and `EXAM_CONFIGS` entries.
-- [ ] Generator excludes `campus_sample` from live papers (with a test); coverage strip against the 3× target.
+- [x] Exam targets `CAMPUS_TECH` and `CAMPUS_MKT`, topic trees (§6.5), `fixed_option_order` flag.
+- [ ] Import both sample papers with keys, notes and ranges, tagged `campus_sample`; build the practice papers. *(Importer and the `campus_sample` tag are built. The real papers and keys are confidential and are not in git: a Super Admin imports them through Question bank → Import.)*
+- [x] `campusPatterns.ts` (§6.3) in `PATTERNS`, and `EXAM_CONFIGS` entries.
+- [x] Generator excludes `campus_sample` from live papers (with a test); coverage strip against the 3× target.
 - [ ] Live bank: author and review enough questions for the first drive.
-- [ ] Papers screen: generate, preview, approve, lock, audited key view.
+- [x] Papers screen: generate, preview, approve, lock, audited key view.
 
 **Phase 4 — Test delivery** (the largest phase)
 
-- [ ] Migration: papers, sessions, session candidates and proctors, attempts, attempt questions, answers, events, results.
-- [ ] Export `seedFrom`, `rngFrom`, `shuffled`, `keepPassagesTogether` from `paperSets.ts`; per-attempt order and option shuffle.
-- [ ] Delivery API §14.3: sign-in with code and lockout, start and resume, answers with `seq` and `clientId`, events with dedupe, counting and auto-submit, submit (idempotent, marks inside the transaction).
-- [ ] Auto-submit job (every minute) and the no-key payload test.
-- [ ] Sessions screen with admit cards (PDF and QR verify) and the code reveal.
-- [ ] Candidate: system check, test-day sign-in, instructions.
-- [ ] Test screen: `attemptModel.ts`, `SyncEngine`, `ProctorGuard`, header, timer, section tabs, question pane, palette, action bar, submit dialog, violation overlay, watermark, submitted screen.
-- [ ] Practice mode and practice review.
-- [ ] Live monitor with SSE and proctor actions.
+- [x] Migration: papers, sessions, session candidates and proctors, attempts, attempt questions, answers, events, results.
+- [x] Export `seedFrom`, `rngFrom`, `shuffled`, `keepPassagesTogether` from `paperSets.ts`; per-attempt order and option shuffle. *(Standalone build: `shared/shuffle.ts`.)*
+- [x] Delivery API §14.3: sign-in with code and lockout, start and resume, answers with `seq` and `clientId`, events with dedupe, counting and auto-submit, submit (idempotent, marks inside the transaction).
+- [x] Auto-submit job (every minute) and the no-key payload test.
+- [x] Sessions screen with admit cards (PDF and QR verify) and the code reveal.
+- [x] Candidate: system check, test-day sign-in, instructions.
+- [x] Test screen: `attemptModel.ts`, `SyncEngine`, `ProctorGuard`, header, timer, section tabs, question pane, palette, action bar, submit dialog, violation overlay, watermark, submitted screen.
+- [x] Practice mode and practice review.
+- [x] Live monitor with SSE and proctor actions.
 - [ ] Load test against staging and record the numbers (closes LS-91).
 - [ ] Playwright journey (§18).
 
 **Phase 5 — Results and shortlist**
 
-- [ ] `rankDrive()`; Results screen; candidate paper view with key gating; re-mark with the log.
-- [ ] Shortlist rule builder, preview, apply and publish; notifications.
+- [x] `rankDrive()`; Results screen; candidate paper view with key gating; re-mark with the log.
+- [x] Shortlist rule builder, preview, apply and publish; notifications.
 
 **Phase 6 — Interviews**
 
-- [ ] Migration: rounds, slots, panelists, bookings, scorecards, decisions.
-- [ ] Rounds and rubric editor; slots bulk create and calendar; bookings board.
-- [ ] Candidate self-booking, reschedule, .ics.
-- [ ] My interviews: brief, scorecard, blind panel view, no-show.
-- [ ] Round decisions with suggested outcome; notifications.
+- [x] Migration: rounds, slots, panelists, bookings, scorecards, decisions.
+- [x] Rounds and rubric editor; slots bulk create and calendar; bookings board.
+- [x] Candidate self-booking, reschedule, .ics.
+- [x] My interviews: brief, scorecard, blind panel view, no-show.
+- [x] Round decisions with suggested outcome; notifications.
 
 **Phase 7 — Decisions and offers**
 
-- [ ] Final decisions; offer templates; issue, reissue and withdraw; PDF; candidate accept and decline; expiry job.
+- [x] Final decisions; offer templates; issue, reissue and withdraw; PDF; candidate accept and decline; expiry job.
 
 **Phase 8 — Reports and pilot**
 
-- [ ] Reports §12 (funnel, college, distributions, question analysis, proctoring, calibration, time to offer).
-- [ ] Retention job and DPDP checks.
+- [x] Reports §12 (funnel, college, distributions, question analysis, proctoring, calibration, time to offer).
+- [x] Retention job and DPDP checks.
 - [ ] Hand-check on real lab PCs (§18); a dry-run drive with staff as candidates.
 - [ ] Pilot drive with one college.
 

@@ -9,7 +9,7 @@
     "dev:api": "tsx watch --clear-screen=false server/src/index.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "build": "vite build --config web/vite.config.ts",
-    "start": "NODE_ENV=production tsx server/src/index.ts",
+    "start": "tsx server/src/index.ts --production",
     "seed": "tsx server/seed/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
