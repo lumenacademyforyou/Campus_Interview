@@ -7,14 +7,9 @@
 /** Behind the apps: a blue and amber gradient that rises and falls slowly, like a tide. */
 export const TIDE_HTML = `<div class="bd-glow bd-glow-blue"></div><div class="bd-glow bd-glow-amber"></div><div class="bd-tide"></div>`;
 
-/** Behind the landing page: the tide plus thin drifting wave lines and slow particles. */
+/** Behind the landing page: the tide plus slow particles. */
 export const BACKDROP_HTML = `<div class="bd-tide"></div>
 <div class="bd-glow bd-glow-blue"></div><div class="bd-glow bd-glow-amber"></div>
-<svg class="bd-waves" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-  <path class="bd-wave bd-w1" d="M-200 640 C 120 560, 360 720, 680 640 S 1240 560, 1640 650" />
-  <path class="bd-wave bd-w2" d="M-200 700 C 160 620, 420 780, 760 700 S 1300 620, 1640 720" />
-  <path class="bd-wave bd-w3" d="M-200 250 C 200 180, 460 320, 820 250 S 1320 170, 1640 260" />
-</svg>
 <div class="bd-particles">${Array.from({ length: 18 }, (_, i) => `<i style="--x:${(i * 53) % 100}%;--d:${14 + (i % 7) * 3}s;--s:${2 + (i % 3)}px;--o:${-(i * 1.7).toFixed(1)}s"></i>`).join('')}</div>`;
 
 const svg = (body: string) => `<svg viewBox="0 0 160 120" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
