@@ -234,26 +234,30 @@ r.patch('/campus/departments/:id', need('campus:manage'), async (req, res) => {
 // ---------- staff ----------
 const staffRoles = Object.keys(ROLES).filter((x) => x !== 'candidate') as [string, ...string[]];
 r.get('/campus/staff', needAny('staff:manage', 'campus:manage', 'campus-interview:manage'), async (req, res) => {
-  res.json(await tx(req, (t) => t.q(`SELECT id, name, email, mobile, roles, extra_permissions, active FROM users WHERE NOT ('candidate' = ANY(roles)) ORDER BY name`)));
+  res.json(await tx(req, (t) => t.q(`SELECT id, name, email, mobile, designation, roles, extra_permissions, active, last_login_at FROM users WHERE NOT ('candidate' = ANY(roles)) ORDER BY name`)));
+});
+r.get('/campus/staff/:id/activity', need('staff:manage'), async (req, res) => {
+  res.json(await tx(req, (t) => t.q('SELECT action, entity, entity_id, at FROM audit_log WHERE actor_id = $1 ORDER BY at DESC LIMIT 50', [parse(uuid, req.params.id)])));
 });
 r.post('/campus/staff', need('staff:manage'), async (req, res) => {
-  const b = parse(z.object({ name: z.string().min(2), email: z.string().email().toLowerCase(), password: z.string().min(8), roles: z.array(z.enum(staffRoles)).min(1), extraPermissions: z.array(z.string()).default([]) }), req.body);
+  const b = parse(z.object({ name: z.string().min(2), email: z.string().email().toLowerCase(), password: z.string().min(8), roles: z.array(z.enum(staffRoles)).min(1), extraPermissions: z.array(z.string()).default([]), designation: z.string().trim().max(80).nullable().optional() }), req.body);
   res.status(201).json(
     await tx(req, async (t) => {
-      const u = await t.one('INSERT INTO users (name, email, password_hash, roles, extra_permissions) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, roles, extra_permissions, active', [b.name, b.email, hashPassword(b.password), b.roles, b.extraPermissions]);
+      const u = await t.one('INSERT INTO users (name, email, password_hash, roles, extra_permissions, designation) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, email, designation, roles, extra_permissions, active', [b.name, b.email, hashPassword(b.password), b.roles, b.extraPermissions, b.designation || null]);
       await audit(t, req.p!.userId, 'staff.create', 'user', u.id, { roles: b.roles, extra: b.extraPermissions });
       return u;
     }),
   );
 });
 r.patch('/campus/staff/:id', need('staff:manage'), async (req, res) => {
-  const b = parse(z.object({ roles: z.array(z.enum(staffRoles)).min(1).optional(), extraPermissions: z.array(z.string()).optional(), active: z.boolean().optional(), password: z.string().min(8).optional() }), req.body);
+  const b = parse(z.object({ roles: z.array(z.enum(staffRoles)).min(1).optional(), extraPermissions: z.array(z.string()).optional(), active: z.boolean().optional(), password: z.string().min(8).optional(), name: z.string().trim().min(2).max(80).optional(), designation: z.string().trim().max(80).nullable().optional() }), req.body);
   res.json(
     await tx(req, async (t) => {
       const u = await t.one(
-        `UPDATE users SET roles = coalesce($2, roles), extra_permissions = coalesce($3, extra_permissions), active = coalesce($4, active), password_hash = coalesce($5, password_hash)
-         WHERE id = $1 AND NOT ('candidate' = ANY(roles)) RETURNING id, name, email, roles, extra_permissions, active`,
-        [req.params.id, b.roles ?? null, b.extraPermissions ?? null, b.active ?? null, b.password ? hashPassword(b.password) : null],
+        `UPDATE users SET roles = coalesce($2, roles), extra_permissions = coalesce($3, extra_permissions), active = coalesce($4, active), password_hash = coalesce($5, password_hash),
+           name = coalesce($6, name), designation = CASE WHEN $7::boolean THEN $8 ELSE designation END
+         WHERE id = $1 AND NOT ('candidate' = ANY(roles)) RETURNING id, name, email, designation, roles, extra_permissions, active, last_login_at`,
+        [req.params.id, b.roles ?? null, b.extraPermissions ?? null, b.active ?? null, b.password ? hashPassword(b.password) : null, b.name ?? null, b.designation !== undefined, b.designation || null],
       );
       if (!u) throw notFound('Staff member not found');
       await audit(t, req.p!.userId, 'staff.update', 'user', u.id, { roles: b.roles, extra: b.extraPermissions, active: b.active, password: !!b.password });

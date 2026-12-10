@@ -8,6 +8,7 @@ import { keepPassagesTogether, rngFrom, seedFrom, shuffled } from './shuffle.ts'
 import { DEFAULT_RUBRICS, panelResult, validateRubric, validateScorecard, weightedScore } from './rubric.ts';
 import { checkEligibility, DEFAULT_ELIGIBILITY } from './eligibility.ts';
 import { discrimination } from './stats.ts';
+import { DEFAULT_LETTER, fillLetter, LETTER_FIELDS, parseLetter } from './letter.ts';
 
 describe('campus patterns', () => {
   it('every pattern has 70 questions and 120 marks with the fixed type mix', () => {
@@ -94,6 +95,15 @@ describe('shortlist rules', () => {
     expect(p.reasons).toMatchObject({ c: expect.stringMatching(/quota/), d: expect.stringMatching(/communication/), e: expect.stringMatching(/violations/), f: expect.stringMatching(/below 66/) });
     expect(previewShortlist([row('e', 1, 80, 'y', { submitReason: 'violations', violationsCleared: true })], {}).inIds).toEqual(['e']);
   });
+  it('keeps hand picks whatever the rules say', () => {
+    const p = previewShortlist([row('a', 1, 100), row('b', 2, 90), row('c', 3, 50)], { topN: 2, includeIds: ['c'], excludeIds: ['a'] });
+    expect(p.inIds.sort()).toEqual(['b', 'c']);
+    expect(p.reasons.a).toMatch(/by hand/);
+  });
+  it('a section minimum skips candidates whose paper had no such section', () => {
+    const p = previewShortlist([row('py', 1, 90, 'c1', { sections: { prog_python: { score: 20 } } }), row('jv', 2, 80, 'c1', { sections: { prog_java: { score: 2 } } })], { sectionMinimums: { prog_java: 6, prog_python: 6 } });
+    expect(p.inIds).toEqual(['py']);
+  });
 });
 
 describe('violation dedupe and the auto-submit count', () => {
@@ -163,4 +173,17 @@ describe('eligibility', () => {
 it('discrimination: top 27% minus bottom 27% share correct', () => {
   const rows = Array.from({ length: 10 }, (_, i) => ({ total: i, correct: i >= 5 }));
   expect(discrimination(rows)).toBe(1);
+});
+
+describe('offer letter source', () => {
+  it('parses headings, lists, commands and inline emphasis', () => {
+    const b = parseLetter('\\letterhead\n# Offer\n\nDear **Asha**, welcome *aboard*.\nSee below.\n\n- One\n---\n\\right {{issuedDate}}\n\\ctctable\n\\signature');
+    expect(b.map((x) => x.kind)).toEqual(['letterhead', 'h1', 'p', 'li', 'hr', 'right', 'ctc', 'signature']);
+    expect(b[2]).toEqual({ kind: 'p', spans: [{ text: 'Dear ' }, { text: 'Asha', bold: true }, { text: ', welcome ' }, { text: 'aboard', italic: true }, { text: '. See below.' }] });
+  });
+  it('fills known fields and leaves unknown ones visible', () => {
+    expect(fillLetter('Hi {{ firstName }}, {{nope}}', { firstName: 'Asha' })).toBe('Hi Asha, {{nope}}');
+    const used = [...DEFAULT_LETTER.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]);
+    expect(used.filter((k) => !(k in LETTER_FIELDS))).toEqual([]);
+  });
 });

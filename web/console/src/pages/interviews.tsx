@@ -3,6 +3,7 @@ import { api, fileToUpload, openFile, useAction, useApi } from '../../../src/lib
 import { fmtDate, fmtDateTime, fmtTime, inr, SECTION_SHORT, STAGE_LABEL, STAGE_TONE, trackLabel } from '../../../src/lib/format.ts';
 import { Button, Card, Checkbox, cx, DataTable, Dialog, Drawer, Empty, ErrorNote, Field, Input, KV, Loading, Notice, PageHeader, Select, Tabs, Tag, Textarea, useToast } from '../../../src/ui/kit.tsx';
 import { RECOMMENDATION_LABEL, SCALE_ANCHORS, type Criterion } from '../../../../shared/rubric.ts';
+import { LetterStudio } from './letter.tsx';
 import { useConsole } from '../ctx.tsx';
 
 type Track = 'technical' | 'marketing';
@@ -29,7 +30,7 @@ export function InterviewSetup() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Interview setup" actions={<Button variant="secondary" onClick={() => setNewRound(true)}>Add round</Button>} />
       <Tabs tabs={TRACK_TABS} value={track} onChange={(t) => { setTrack(t); setRid(''); }} />
-      {rounds.loading && !rounds.data ? <Loading /> : !list.length ? <Empty title="No rounds for this track" /> : (
+      {rounds.loading && !rounds.data ? <Loading /> : !list.length ? <Empty art="people" title="No rounds for this track yet 🗂️">Add a round to start scheduling interviews.</Empty> : (
         <>
           <div className="flex flex-wrap gap-2">
             {list.map((r) => (
@@ -422,6 +423,8 @@ export function Offers() {
   const [sig, setSig] = useState<File>();
   const [issue, setIssue] = useState<{ templateId: string; ids: Set<string> } | null>(null);
   const [withdraw, setWithdraw] = useState<{ id: string; reason: string } | null>(null);
+  const [studio, setStudio] = useState<any>(null);
+  const { me } = useConsole();
   const toast = useToast();
   const saveTpl = useAction(async () => {
     const { id, driveId, hasSignature, ...rest } = edit;
@@ -442,9 +445,10 @@ export function Offers() {
         <DataTable rows={tpls.data ?? []} rowKey={(r) => r.id} empty="Create a template before issuing offers" columns={[
           { key: 'roleTitle', label: 'Role' }, { key: 'ctcAnnualRupees', label: 'CTC', render: (r) => inr(r.ctcAnnualRupees * 100) }, { key: 'location', label: 'Location' },
           { key: 'deadlineDays', label: 'Respond within', render: (r) => `${r.deadlineDays} days` },
-          { key: 'x', label: '', render: (r) => <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setEdit({ ...r, joiningDate: r.joiningDate ? String(r.joiningDate).slice(0, 10) : '', signatoryTitle: r.signatoryTitle ?? '' })}>Edit</Button><Button size="sm" variant="ghost" onClick={() => openFile(`/campus/offer-templates/${r.id}/preview.pdf`)}>Preview PDF</Button></div> },
+          { key: 'x', label: '', render: (r) => <div className="flex gap-1"><Button size="sm" variant="tonal" icon="edit_note" onClick={() => setStudio(r)}>Design letter</Button><Button size="sm" variant="ghost" onClick={() => setEdit({ ...r, joiningDate: r.joiningDate ? String(r.joiningDate).slice(0, 10) : '', signatoryTitle: r.signatoryTitle ?? '' })}>Edit</Button><Button size="sm" variant="ghost" onClick={() => openFile(`/campus/offer-templates/${r.id}/preview.pdf`)}>Preview PDF</Button></div> },
         ]} />
       </Card>
+      {studio && <LetterStudio template={studio} company={me.tenant.name} candidates={(selected.data ?? []).map((c: any) => ({ id: c.registration_id, full_name: c.full_name, candidate_code: c.candidate_code }))} onClose={() => setStudio(null)} onSaved={() => { setStudio(null); tpls.reload(); }} />}
       <Card title="Issued offers" pad={false}>
         <DataTable rows={offers.data ?? []} rowKey={(r) => r.id} empty="No offers yet" columns={[
           { key: 'number', label: 'Offer', render: (r) => <><span className="font-mono">{r.number}</span>{r.version > 1 && <span className="text-xs text-muted"> v{r.version}</span>}</> },

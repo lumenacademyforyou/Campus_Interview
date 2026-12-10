@@ -588,6 +588,10 @@ const rulesSchema = z.object({
   topN: z.number().int().min(1).nullable().optional(),
   collegeQuota: z.number().int().min(1).nullable().optional(),
   excludeViolations: z.boolean().default(true),
+  includeIds: z.array(uuid).max(5000).default([]),
+  excludeIds: z.array(uuid).max(5000).default([]),
+}).refine((r) => r.minTotal != null || r.topN != null || r.collegeQuota != null || Object.keys(r.sectionMinimums).length > 0 || r.includeIds.length > 0, {
+  message: 'Set at least one rule (a minimum, top N or quota), pick candidates by hand, or choose a smart preset',
 });
 const trackSchema = z.object({ track: z.enum(['technical', 'marketing']), rules: rulesSchema });
 
@@ -601,7 +605,7 @@ r.post('/campus/drives/:id/shortlist/preview', need('campus-shortlist:manage'), 
     await tx(req, async (t) => {
       const rows = await driveResults(t, req.params.id, b.track);
       const p = previewShortlist(rows.map((x) => ({ ...x, collegeName: x.college })), b.rules as ShortlistRules);
-      return { total: rows.length, shortlisted: p.inIds.length, perCollege: p.perCollege, boundary: p.boundary, reasons: p.reasons };
+      return { total: rows.length, shortlisted: p.inIds.length, inIds: p.inIds, perCollege: p.perCollege, boundary: p.boundary, reasons: p.reasons };
     }),
   );
 });

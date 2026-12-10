@@ -4,6 +4,9 @@ export interface ShortlistRules {
   topN?: number | null;
   collegeQuota?: number | null;
   excludeViolations?: boolean;
+  /** Picked by hand: always in, or always out, whatever the rules say. */
+  includeIds?: string[];
+  excludeIds?: string[];
 }
 export interface ShortlistRow {
   registrationId: string;
@@ -31,7 +34,8 @@ export function previewShortlist(rows: ShortlistRow[], rules: ShortlistRules): S
     if (rules.excludeViolations !== false && r.submitReason === 'violations' && !r.violationsCleared) return !(reasons[r.registrationId] = 'Auto-submitted for violations');
     if (rules.minTotal != null && r.total < rules.minTotal) return !(reasons[r.registrationId] = `Total below ${rules.minTotal}`);
     for (const [sid, min] of Object.entries(rules.sectionMinimums ?? {})) {
-      if ((r.sections[sid]?.score ?? 0) < min) return !(reasons[r.registrationId] = `${sid} below ${min}`);
+      // A minimum binds only candidates whose paper had that section: a Python paper has no Java section.
+      if (r.sections[sid] && r.sections[sid].score < min) return !(reasons[r.registrationId] = `${sid} below ${min}`);
     }
     return true;
   });
@@ -51,6 +55,16 @@ export function previewShortlist(rows: ShortlistRow[], rules: ShortlistRules): S
       used.set(r.collegeId, n + 1);
       return true;
     });
+  }
+  if (rules.excludeIds?.length) {
+    const out = new Set(rules.excludeIds);
+    pool = pool.filter((r) => !out.has(r.registrationId) || !(reasons[r.registrationId] = 'Left out by hand'));
+  }
+  if (rules.includeIds?.length) {
+    const have = new Set(pool.map((r) => r.registrationId));
+    const add = sorted.filter((r) => rules.includeIds!.includes(r.registrationId) && !have.has(r.registrationId));
+    for (const r of add) delete reasons[r.registrationId];
+    pool = [...pool, ...add].sort((a, b) => a.rank - b.rank);
   }
   const inSet = new Set(pool.map((r) => r.registrationId));
   const outRows = sorted.filter((r) => !inSet.has(r.registrationId));

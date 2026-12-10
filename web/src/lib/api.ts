@@ -65,6 +65,9 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = [], key?:
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(!!path);
+  // The path the data came from: after the path changes (a new tab or filter), the old data is the wrong
+  // shape for the new view, so it is hidden until the new answer arrives.
+  const [from, setFrom] = useState<string | null>(null);
   const seq = useRef(0);
   const load = useCallback(async () => {
     if (!path) return;
@@ -72,7 +75,7 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = [], key?:
     setLoading(true);
     try {
       const d = await api<T>(path, { key });
-      if (n === seq.current) { setData(d); setError(null); }
+      if (n === seq.current) { setData(d); setFrom(path); setError(null); }
     } catch (e: any) {
       if (n === seq.current) setError(e);
     } finally {
@@ -81,7 +84,8 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = [], key?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
   useEffect(() => { load(); }, [load]);
-  return { data, error, loading, reload: load, setData };
+  const stale = !!path && from !== path;
+  return { data: stale ? null : data, error: stale && loading ? null : error, loading: loading || (stale && !error), reload: load, setData };
 }
 
 /** For buttons: runs an action, tracks busy state and the last error. */

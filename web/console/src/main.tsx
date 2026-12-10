@@ -1,10 +1,11 @@
+import { MyProfile, ROLE_LABEL } from './pages/profile.tsx';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { api, getToken, setSessionKey, setToken, useAction, useApi } from '../../src/lib/api.ts';
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
-import { Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
 import { ConsoleCtx, useDriveId, type Drive, type Me } from './ctx.tsx';
 import { Audit, Colleges, Drives, Overview, Staff } from './pages/setup.tsx';
@@ -35,6 +36,7 @@ const NAV: { to: string; icon: string; label: string; perms: string[]; el: React
   { to: 'reports', icon: 'insights', label: 'Reports', perms: ['campus-result:read'], el: <Reports />, group: 'Insight' },
   { to: 'staff', icon: 'manage_accounts', label: 'Staff', perms: ['staff:manage'], el: <Staff />, group: 'Admin' },
   { to: 'audit', icon: 'history', label: 'Audit log', perms: ['audit:read'], el: <Audit />, group: 'Admin' },
+  { to: 'profile', icon: 'badge', label: 'My profile', perms: [], el: <MyProfile />, group: 'Me' },
 ];
 
 function Login() {
@@ -104,7 +106,7 @@ function Shell() {
   const can = (...p: string[]) => p.some((x) => perms.has(x));
   const list = drives.data ?? [];
   const drive = list.find((d) => d.id === driveId) ?? list[0] ?? null;
-  const items = NAV.filter((n) => can(...n.perms));
+  const items = NAV.filter((n) => !n.perms.length || can(...n.perms));
   const groups = [...new Set(items.map((n) => n.group))];
   const signOut = () => { setToken(null); nav('/login'); };
   const current = items.find((n) => loc.pathname.startsWith(`/${n.to}`));
@@ -124,17 +126,18 @@ function Shell() {
             {items.filter((n) => n.group === g).map((n) => (
               <NavLink key={n.to} to={`/${n.to}`} onClick={() => setNavOpen(false)}
                 className={({ isActive }) => cx('group flex items-center gap-3 rounded-full px-3 py-1.5 text-sm transition-all duration-200',
-                  isActive ? 'bg-white/15 font-semibold text-white shadow-[inset_3px_0_0_var(--color-accent)]' : 'text-on-navy-soft hover:bg-white/8 hover:text-white')}>
+                  isActive ? 'bg-white/15 font-semibold text-white' : 'text-on-navy-soft hover:bg-white/8 hover:text-white')}>
                 {({ isActive }) => <><Icon name={n.icon} fill={isActive} className="text-[20px] transition-transform duration-200 group-hover:scale-110" />{n.label}</>}
               </NavLink>
             ))}
           </div>
         ))}
       </nav>
-      <div className="flex items-center gap-3 border-t border-white/10 px-4 py-3">
-        <Avatar name={me.data.name} />
+      <div className="m-2 flex items-center gap-3 rounded-[20px] bg-white/5 px-3 py-2.5">
+        <NavLink to="/profile" onClick={() => setNavOpen(false)} title="My profile" className="rounded-full ring-gold/60 transition hover:ring-2"><Avatar name={me.data.name} /></NavLink>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-on-navy">{me.data.name}</div>
+          <NavLink to="/profile" onClick={() => setNavOpen(false)} className="block truncate text-sm font-medium text-on-navy hover:text-gold">{me.data.name}</NavLink>
+          <div className="truncate text-[11px] text-on-navy-soft">{me.data.roles.map((r: string) => ROLE_LABEL[r] ?? r).join(' · ')}</div>
           <button className="text-xs text-on-navy-soft hover:text-gold" onClick={signOut}>Sign out</button>
         </div>
       </div>
@@ -143,10 +146,10 @@ function Shell() {
   return (
     <ConsoleCtx.Provider value={{ me: me.data, can, drives: list, drive, setDriveId, reloadDrives: drives.reload }}>
       <div className="flex min-h-full">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-navy-gradient lg:flex">{menu}</aside>
+        <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col overflow-hidden rounded-[28px] bg-navy-gradient shadow-elev-2 lg:flex">{menu}</aside>
         {navOpen && (
           <div className="fixed inset-0 z-50 flex animate-fade-in bg-overlay lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setNavOpen(false)}>
-            <aside className="flex h-full w-72 animate-slide-in-left flex-col rounded-r-3xl bg-navy-gradient shadow-elev-3">{menu}</aside>
+            <aside className="m-2 flex h-[calc(100%-1rem)] w-72 animate-slide-in-left flex-col overflow-hidden rounded-[28px] bg-navy-gradient shadow-elev-3">{menu}</aside>
           </div>
         )}
         <div className="min-w-0 flex-1">
@@ -184,6 +187,7 @@ function Home() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Backdrop />
     <ToastProvider>
       <BrowserRouter basename="/console">
         <Routes>

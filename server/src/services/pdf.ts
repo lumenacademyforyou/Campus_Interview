@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { fmtDate, fmtTime } from '../notify.ts';
+import { fillLetter, letterVars, parseLetter, type Span } from '../../../shared/letter.ts';
 
 // The Scored palette (web/src/index.css).
 const INK = '#14213d';
@@ -76,9 +77,12 @@ export interface OfferSnapshot {
   number: string; version: number; company: string; candidateName: string; candidateCode: string; roleTitle: string;
   ctcAnnualPaise: number; breakup: { component: string; annualPaise: number }[]; location: string; joiningDate: string | null;
   probationMonths: number; terms: string; deadline: string; signatoryName: string; signatoryTitle: string | null; issuedAt: string;
+  /** The template's letter source at issue time; absent for the built-in layout. */
+  letterSource?: string | null;
 }
 
 export function offerPdf(s: OfferSnapshot, logo?: Buffer | null, signature?: Buffer | null) {
+  if (s.letterSource) return letterPdf(s, logo, signature);
   return render((doc) => {
     if (logo) try { doc.image(logo, 48, 40, { fit: [120, 48] }); doc.moveDown(3); } catch { /* skip bad logo */ }
     doc.fillColor(BRAND).fontSize(18).text(s.company).fillColor(MUTED).fontSize(9).text(`Offer ${s.number}${s.version > 1 ? ` (version ${s.version})` : ''} · Issued ${fmtDate(s.issuedAt)}`);
@@ -97,6 +101,53 @@ export function offerPdf(s: OfferSnapshot, logo?: Buffer | null, signature?: Buf
     if (signature) try { doc.image(signature, { fit: [140, 50] }); } catch { /* skip bad signature */ }
     doc.text(s.signatoryName);
     if (s.signatoryTitle) doc.fillColor(MUTED).fontSize(10).text(s.signatoryTitle);
+  });
+}
+
+/** An offer letter from its source (shared/letter.ts): the same blocks the console previews. */
+function letterPdf(s: OfferSnapshot, logo?: Buffer | null, signature?: Buffer | null) {
+  const blocks = parseLetter(fillLetter(s.letterSource!, letterVars(s)));
+  const W = 499; // A4 width less the margins
+  const write = (doc: PDFKit.PDFDocument, sp: Span[], o: PDFKit.Mixins.TextOptions = {}) => {
+    sp.forEach((x, i) => doc.font(x.bold ? 'Helvetica-Bold' : x.italic ? 'Helvetica-Oblique' : 'Helvetica').text(safe(x.text), { width: W, ...o, continued: i < sp.length - 1 }));
+    if (!sp.length) doc.text('');
+    doc.font('Helvetica');
+  };
+  return render((doc) => {
+    doc.fillColor(INK).fontSize(11);
+    for (const b of blocks) {
+      if (b.kind === 'letterhead') {
+        doc.rect(0, 0, doc.page.width, 6).fill(ACCENT);
+        if (logo) try { doc.image(logo, 48, 28, { fit: [120, 44] }); } catch { /* skip bad logo */ }
+        doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text(safe(s.company), 48, logo ? 78 : 36, { width: W });
+        doc.font('Helvetica').fillColor(MUTED).fontSize(9).text(`Offer ${s.number}${s.version > 1 ? ` (version ${s.version})` : ''}`, { width: W });
+        doc.moveTo(48, doc.y + 8).lineTo(48 + W, doc.y + 8).strokeColor(LINE).stroke();
+        doc.moveDown(1.5).fillColor(INK).fontSize(11);
+      } else if (b.kind === 'h1') { doc.moveDown(0.6).fillColor(BRAND).fontSize(16); write(doc, b.spans); doc.fillColor(INK).fontSize(11).moveDown(0.3); }
+      else if (b.kind === 'h2') { doc.moveDown(0.5).fillColor(NAVY).fontSize(12.5); write(doc, b.spans); doc.fillColor(INK).fontSize(11).moveDown(0.2); }
+      else if (b.kind === 'p') { write(doc, b.spans, { lineGap: 2 }); doc.moveDown(0.6); }
+      else if (b.kind === 'li') { doc.text('•  ', 56, doc.y, { continued: true }); write(doc, b.spans, { width: W - 8 }); doc.x = 48; doc.moveDown(0.15); }
+      else if (b.kind === 'right') { write(doc, b.spans, { align: 'right' }); doc.moveDown(0.4); }
+      else if (b.kind === 'center') { write(doc, b.spans, { align: 'center' }); doc.moveDown(0.4); }
+      else if (b.kind === 'hr') { doc.moveTo(48, doc.y + 4).lineTo(48 + W, doc.y + 4).strokeColor(LINE).stroke(); doc.moveDown(0.8); }
+      else if (b.kind === 'space') doc.moveDown(1.2);
+      else if (b.kind === 'ctc') {
+        const rows = [...s.breakup.map((x) => [x.component, rupees(x.annualPaise)]), ['Total annual CTC', rupees(s.ctcAnnualPaise)]];
+        doc.moveDown(0.2);
+        rows.forEach(([k, v], i) => {
+          const y = doc.y, last = i === rows.length - 1;
+          if (last) doc.rect(48, y - 3, W, 20).fill('#eef4fd').fillColor(INK);
+          doc.font(last ? 'Helvetica-Bold' : 'Helvetica').text(safe(k), 60, y, { width: 300 }).text(safe(v), 360, y, { width: 175, align: 'right' });
+          doc.y = y + 20;
+        });
+        doc.font('Helvetica').x = 48;
+        doc.moveDown(0.6);
+      } else if (b.kind === 'signature') {
+        if (signature) try { doc.image(signature, { fit: [140, 50] }); } catch { /* skip bad signature */ }
+        doc.font('Helvetica-Bold').text(safe(s.signatoryName), 48).font('Helvetica');
+        if (s.signatoryTitle) doc.fillColor(MUTED).fontSize(10).text(safe(s.signatoryTitle)).fillColor(INK).fontSize(11);
+      }
+    }
   });
 }
 

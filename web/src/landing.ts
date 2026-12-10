@@ -1,4 +1,12 @@
 import './index.css';
+import { BACKDROP_HTML } from './ui/art.ts';
+
+// The same drifting backdrop as the apps.
+const bd = document.createElement('div');
+bd.className = 'app-backdrop';
+bd.setAttribute('aria-hidden', 'true');
+bd.innerHTML = BACKDROP_HTML;
+document.body.prepend(bd);
 
 // The landing page is plain HTML: this wires its theme switch and the scroll reveal.
 const KEY = 'scored-theme';

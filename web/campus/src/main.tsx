@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts';
-import { cx, ErrorNote, HistoryNav, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { DrivePage, Register, Registered, SignIn, Verify } from './pages/public.tsx';
 import { AdmitCard, Home, Interviews, Notifications, Offer, Profile, SystemCheck } from './pages/portal.tsx';
 import { PracticeList, PracticeReview, PracticeRun } from './pages/practice.tsx';
@@ -85,6 +85,7 @@ function NotFound() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Backdrop />
     <ToastProvider>
       <BrowserRouter basename="/campus">
         <Routes>

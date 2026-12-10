@@ -153,7 +153,7 @@ export function AdmitCard() {
   const dl = useAction(() => openFile('/campus/me/admit-card.pdf', 'admit-card.pdf'));
   if (loading) return <Loading />;
   if (error) return <ErrorNote error={error} retry={reload} />;
-  if (!data.issued) return <><PageHeader title="Admit card" /><Empty title="Your admit card isn’t ready yet">We’ll send it by email and SMS once your test session is scheduled.</Empty></>;
+  if (!data.issued) return <><PageHeader title="Admit card" /><Empty art="calendar" title="Your admit card isn’t ready yet 🎫">We’ll send it by email and SMS once your test session is scheduled.</Empty></>;
   const c = data.card;
   return (
     <div className="flex flex-col gap-6">
@@ -235,7 +235,7 @@ export function Notifications() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Messages" />
-      {!data?.length ? <Empty title="No messages yet" /> : data.map((n) => (
+      {!data?.length ? <Empty title="No messages yet 📭">You’re all caught up.</Empty> : data.map((n) => (
         <Card key={n.id} className={cx(!n.read_at && 'border-brand-200')}>
           <div className="flex justify-between gap-4"><div className="font-medium">{n.subject}</div><span className="whitespace-nowrap text-xs text-muted">{fmtDateTime(n.created_at)}</span></div>
           <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">{n.body}</p>
@@ -256,7 +256,7 @@ export function Interviews() {
   if (loading) return <Loading />;
   if (error) return <ErrorNote error={error} retry={reload} />;
   if (!data.rounds.length || !['shortlisted', 'interviewing', 'selected', 'rejected', 'waitlisted', 'offered', 'accepted', 'declined', 'expired'].includes(data.stage)) {
-    return <><PageHeader title="Interviews" /><Empty title="No interviews yet">If you’re shortlisted after the test, you’ll book your interview slots here.</Empty></>;
+    return <><PageHeader title="Interviews" /><Empty art="people" title="No interviews yet 🤝">If you’re shortlisted after the test, you’ll book your interview slots here.</Empty></>;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -285,7 +285,7 @@ export function Interviews() {
         </Card>
       ))}
       <Dialog open={!!round} onClose={() => setRound(null)} title={`Choose a slot: ${round?.name ?? ''}`}>
-        {slots.loading ? <Loading /> : !slots.data?.length ? <Empty title="No open slots right now">New slots are added regularly. Check back soon.</Empty> : (
+        {slots.loading ? <Loading /> : !slots.data?.length ? <Empty art="calendar" title="No open slots right now 📅">New slots are added regularly. Check back soon.</Empty> : (
           <div className="grid gap-2 sm:grid-cols-2">
             {slots.data.map((s) => (
               <button key={s.id} disabled={book.busy} onClick={() => book.run(s.id)} className="rounded-lg border border-line p-3 text-left hover:border-brand-500">
@@ -315,7 +315,7 @@ export function Offer() {
   if (loading) return <Loading />;
   if (error) return <ErrorNote error={error} retry={reload} />;
   const o = data.offer;
-  if (!o) return <><PageHeader title="Offer" /><Empty title="No offer yet">If you’re selected, your offer letter will appear here.</Empty></>;
+  if (!o) return <><PageHeader title="Offer" /><Empty art="search" title="No offer yet ✉️">If you’re selected, your offer letter will appear here.</Empty></>;
   const s = o.snapshot;
   const open = o.status === 'issued' && new Date(o.deadlineAt) > new Date();
   return (

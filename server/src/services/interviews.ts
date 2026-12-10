@@ -148,7 +148,7 @@ export async function issueOffer(t: Tx, o: { registrationId: string; templateId:
     number, version, company: tenant.name, candidateName: reg.full_name, candidateCode: reg.candidate_code, roleTitle: tpl.role_title,
     ctcAnnualPaise: tpl.ctc, breakup: tpl.ctc_breakup, location: tpl.location, joiningDate: tpl.joining_date ? new Date(tpl.joining_date).toISOString().slice(0, 10) : null,
     probationMonths: tpl.probation_months, terms: tpl.terms, deadline: deadline.toISOString(), signatoryName: tpl.signatory_name, signatoryTitle: tpl.signatory_title,
-    issuedAt: new Date().toISOString(),
+    issuedAt: new Date().toISOString(), letterSource: tpl.letter_source ?? null,
   };
   const offer = await t.one(
     'INSERT INTO campus_offers (registration_id, template_id, number, version, snapshot, deadline_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',

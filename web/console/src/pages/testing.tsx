@@ -329,7 +329,7 @@ export function Monitor() {
   const extAll = useAction(async () => { const r = await api<any>(`/campus/sessions/${current}/extend`, { body: { minutes: Number(extendAll!.minutes), reason: extendAll!.reason } }); toast(`${r.extended} attempts extended`); setExtendAll(null); mon.reload(); });
   if (!drive) return <Notice>Choose a drive.</Notice>;
   if (sessions.loading && !sessions.data) return <Loading />;
-  if (!sessions.data?.length) return <Empty title="No sessions you can monitor" />;
+  if (!sessions.data?.length) return <Empty art="calendar" title="No sessions you can monitor 🛰️">Sessions you’re assigned to show up here.</Empty>;
   const d = mon.data;
   const tiles = (d?.tiles ?? []).filter((x: any) => filter === 'all' || (filter === 'not_started' ? !x.attempt_id : filter === 'flagged' ? x.offline || x.second_client > 0 || x.warnings_used > 0 : x.status === filter));
   return (

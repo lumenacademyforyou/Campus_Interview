@@ -224,3 +224,49 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 
 /* While a dialog or drawer is open the page behind it doesn't scroll. */
 body:has([aria-modal="true"], [data-drawer]) { overflow: hidden; }
+
+/* ---------- Backdrop: a blue tint and an amber glow, thin drifting waves and slow particles ---------- */
+.app-backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bd-glow { position: absolute; border-radius: 9999px; filter: blur(80px); }
+.bd-glow-blue { width: 55vw; height: 55vw; left: -15vw; top: -20vw; background: color-mix(in oklab, var(--color-brand-500) 16%, transparent); animation: var(--animate-float); }
+.bd-glow-amber { width: 45vw; height: 45vw; right: -12vw; bottom: -18vw; background: color-mix(in oklab, var(--color-gold) 22%, transparent); animation: var(--animate-float); animation-delay: -4s; }
+.bd-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bd-wave { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; animation: bd-drift 26s ease-in-out infinite alternate; }
+.bd-w1 { stroke: color-mix(in oklab, var(--color-brand-500) 28%, transparent); }
+.bd-w2 { stroke: color-mix(in oklab, var(--color-gold) 38%, transparent); animation-duration: 32s; animation-delay: -8s; }
+.bd-w3 { stroke: color-mix(in oklab, var(--color-sky) 26%, transparent); animation-duration: 38s; animation-delay: -14s; }
+@keyframes bd-drift { from { transform: translate3d(-60px, 0, 0); } to { transform: translate3d(60px, -24px, 0); } }
+.bd-particles i {
+  position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 9999px;
+  background: color-mix(in oklab, var(--color-brand-500) 45%, var(--color-gold)); opacity: 0;
+  animation: bd-rise var(--d) linear infinite; animation-delay: var(--o);
+}
+@keyframes bd-rise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  15% { opacity: 0.45; }
+  50% { transform: translate3d(18px, -50vh, 0); }
+  85% { opacity: 0.3; }
+  100% { transform: translate3d(-12px, -100vh, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .bd-wave, .bd-particles i, .bd-glow, .doodle-float, .doodle-fly, .doodle-draw { animation: none !important; } .bd-particles { display: none; } }
+/* Pages on the backdrop let it show through. */
+body { background: var(--color-canvas); }
+
+/* ---------- Doodles ---------- */
+.doodle svg { width: 100%; height: 100%; overflow: visible; }
+.d-ink { stroke: var(--color-ink); }
+.d-line { stroke: var(--color-line-strong); }
+.d-brand { stroke: var(--color-brand-500); }
+.d-amber { stroke: var(--color-gold); }
+.d-dot { fill: var(--color-brand-200); stroke: none; }
+.d-trail { stroke: var(--color-line-strong); stroke-dasharray: 2 7; }
+.d-fill-soft { fill: var(--color-brand-50); }
+.d-fill-brand { fill: var(--color-brand-100); }
+.d-fill-paper { fill: var(--color-surface); }
+.d-fill-amber { fill: color-mix(in oklab, var(--color-gold) 45%, var(--color-surface)); }
+.doodle-float { animation: doodle-float 4.5s ease-in-out infinite; transform-box: fill-box; }
+@keyframes doodle-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-2deg); } }
+.doodle-fly { animation: doodle-fly 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes doodle-fly { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(-6px, 6px) rotate(-6deg); } }
+.doodle-draw { stroke-dasharray: 140; animation: doodle-draw 2.4s var(--ease-decelerate) both; }
+@keyframes doodle-draw { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }

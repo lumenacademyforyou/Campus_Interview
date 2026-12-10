@@ -424,8 +424,9 @@ const templateSchema = z.object({
   signatoryName: z.string().min(2),
   signatoryTitle: z.string().nullable().optional(),
   signature: z.object({ filename: z.string(), mime: z.string(), dataBase64: z.string() }).nullable().optional(),
+  letterSource: z.string().max(20000).nullable().optional(),
 });
-const tplOut = (x: any) => ({ id: x.id, driveId: x.drive_id, roleTitle: x.role_title, ctcAnnualRupees: x.ctc / 100, ctcBreakup: (x.ctc_breakup ?? []).map((b: any) => ({ component: b.component, annualRupees: b.annualPaise / 100 })), location: x.location, joiningDate: x.joining_date, probationMonths: x.probation_months, terms: x.terms, deadlineDays: x.deadline_days, signatoryName: x.signatory_name, signatoryTitle: x.signatory_title, hasSignature: !!x.signature_document_id });
+const tplOut = (x: any) => ({ id: x.id, driveId: x.drive_id, roleTitle: x.role_title, ctcAnnualRupees: x.ctc / 100, ctcBreakup: (x.ctc_breakup ?? []).map((b: any) => ({ component: b.component, annualRupees: b.annualPaise / 100 })), location: x.location, joiningDate: x.joining_date, probationMonths: x.probation_months, terms: x.terms, deadlineDays: x.deadline_days, signatoryName: x.signatory_name, signatoryTitle: x.signatory_title, hasSignature: !!x.signature_document_id, letterSource: x.letter_source ?? null });
 
 r.get('/campus/drives/:id/offer-templates', need('campus-offer:issue'), async (req, res) => {
   res.json(await tx(req, async (t) => (await t.q('SELECT *, ctc_annual_paise::float8 AS ctc FROM campus_offer_templates WHERE drive_id = $1 ORDER BY created_at', [req.params.id])).map(tplOut)));
@@ -434,16 +435,16 @@ r.get('/campus/drives/:id/offer-templates', need('campus-offer:issue'), async (r
 async function saveTemplate(t: Tx, req: Request, b: z.infer<typeof templateSchema>, id?: string) {
   const sig = b.signature ? await saveDocument(t, 'signature', b.signature) : null;
   const breakup = JSON.stringify(b.ctcBreakup.map((x) => ({ component: x.component, annualPaise: Math.round(x.annualRupees * 100) })));
-  const vals = [b.roleTitle, Math.round(b.ctcAnnualRupees * 100), breakup, b.location, b.joiningDate ?? null, b.probationMonths, b.terms, b.deadlineDays, b.signatoryName, b.signatoryTitle ?? null, sig];
+  const vals = [b.roleTitle, Math.round(b.ctcAnnualRupees * 100), breakup, b.location, b.joiningDate ?? null, b.probationMonths, b.terms, b.deadlineDays, b.signatoryName, b.signatoryTitle ?? null, sig, b.letterSource?.trim() || null];
   const row = id
     ? await t.one(
         `UPDATE campus_offer_templates SET role_title = $2, ctc_annual_paise = $3, ctc_breakup = $4, location = $5, joining_date = $6, probation_months = $7, terms = $8, deadline_days = $9,
-           signatory_name = $10, signatory_title = $11, signature_document_id = coalesce($12, signature_document_id) WHERE id = $1 RETURNING *, ctc_annual_paise::float8 AS ctc`,
+           signatory_name = $10, signatory_title = $11, signature_document_id = coalesce($12, signature_document_id), letter_source = $13 WHERE id = $1 RETURNING *, ctc_annual_paise::float8 AS ctc`,
         [id, ...vals],
       )
     : await t.one(
-        `INSERT INTO campus_offer_templates (drive_id, role_title, ctc_annual_paise, ctc_breakup, location, joining_date, probation_months, terms, deadline_days, signatory_name, signatory_title, signature_document_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *, ctc_annual_paise::float8 AS ctc`,
+        `INSERT INTO campus_offer_templates (drive_id, role_title, ctc_annual_paise, ctc_breakup, location, joining_date, probation_months, terms, deadline_days, signatory_name, signatory_title, signature_document_id, letter_source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *, ctc_annual_paise::float8 AS ctc`,
         [req.params.id, ...vals],
       );
   if (!row) throw notFound('Template not found');
@@ -462,7 +463,7 @@ r.get('/campus/offer-templates/:id/preview.pdf', need('campus-offer:issue'), asy
   const pdf = await tx(req, async (t) => {
     const x = await t.one('SELECT ot.*, ot.ctc_annual_paise::float8 AS ctc, d.logo_document_id, tn.name AS company FROM campus_offer_templates ot JOIN campus_drives d ON d.id = ot.drive_id JOIN tenants tn ON tn.id = ot.tenant_id WHERE ot.id = $1', [req.params.id]);
     if (!x) throw notFound('Template not found');
-    const snap: OfferSnapshot = { number: 'CO-PREVIEW', version: 1, company: x.company, candidateName: 'Candidate Name', candidateCode: 'ABC010001', roleTitle: x.role_title, ctcAnnualPaise: x.ctc, breakup: x.ctc_breakup, location: x.location, joiningDate: x.joining_date ? new Date(x.joining_date).toISOString() : null, probationMonths: x.probation_months, terms: x.terms, deadline: new Date(Date.now() + x.deadline_days * 86400_000).toISOString(), signatoryName: x.signatory_name, signatoryTitle: x.signatory_title, issuedAt: new Date().toISOString() };
+    const snap: OfferSnapshot = { number: 'CO-PREVIEW', version: 1, company: x.company, candidateName: 'Candidate Name', candidateCode: 'ABC010001', roleTitle: x.role_title, ctcAnnualPaise: x.ctc, breakup: x.ctc_breakup, location: x.location, joiningDate: x.joining_date ? new Date(x.joining_date).toISOString() : null, probationMonths: x.probation_months, terms: x.terms, deadline: new Date(Date.now() + x.deadline_days * 86400_000).toISOString(), signatoryName: x.signatory_name, signatoryTitle: x.signatory_title, issuedAt: new Date().toISOString(), letterSource: x.letter_source };
     const sig = x.signature_document_id ? await readDocument(t, x.signature_document_id) : null;
     const logo = x.logo_document_id ? await readDocument(t, x.logo_document_id) : null;
     return offerPdf(snap, logo?.bytes, sig?.bytes);

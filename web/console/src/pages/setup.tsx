@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fileToUpload, useAction, useApi } from '../../../src/lib/api.ts';
 import { DRIVE_STATUS_LABEL, fmtDateTime, fromLocalInput, STAGE_LABEL, toLocalInput } from '../../../src/lib/format.ts';
-import { Button, Card, Checkbox, DataTable, Dialog, Drawer, ErrorNote, Field, Input, Loading, Notice, PageHeader, Select, StatTile, Tag, Textarea, useToast } from '../../../src/ui/kit.tsx';
+import { Avatar, Button, Card, Checkbox, DataTable, Dialog, Drawer, ErrorNote, Field, Input, Loading, Notice, PageHeader, Select, StatTile, Tabs, Tag, Textarea, useToast, Icon } from '../../../src/ui/kit.tsx';
 import { check } from '../../../../shared/validate.ts';
 
 /** A message only once something is typed, so empty forms don't open in red. */
@@ -14,12 +14,13 @@ const collegeErrs = (e: any) => ({
 });
 const deptErrs = (e: any) => ({ code: /^\d{2}$/.test(String(e.code ?? '')) ? null : 'Two digits, like 01', name: String(e.name ?? '').trim().length >= 2 ? null : 'Enter the department name' });
 const staffErrs = (e: any) => ({
-  name: e.id ? null : check.name(e.name ?? ''), email: e.id ? null : check.email(e.email ?? ''),
+  name: check.name(e.name ?? ''), email: e.id ? null : check.email(e.email ?? ''),
   password: !e.id || e.password ? (String(e.password ?? '').length >= 8 ? null : 'At least 8 characters') : null,
   roles: e.roles?.length ? null : 'Choose at least one role',
 });
 const bad = (o: Record<string, string | null>) => Object.values(o).some(Boolean);
 import { useConsole } from '../ctx.tsx';
+import { Activity, ROLE_EMOJI, ROLE_LABEL } from './profile.tsx';
 
 export function Overview() {
   const { drive } = useConsole();
@@ -89,13 +90,26 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
     onSaved();
   });
   const elig = f.eligibility;
+  const [tab, setTab] = useState(0);
+  const TABS = ['Basics', 'Eligibility', 'Tracks and test', 'Colleges'];
+  const basicsErr = !f.name.trim() ? 'Give the drive a name' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug) ? 'The slug uses lowercase letters, digits and hyphens, like campus-2027' : null;
   return (
-    <Drawer open onClose={onClose} title={drive ? `Edit ${drive.name}` : 'New drive'}>
+    <Drawer open onClose={onClose} title={drive ? `Edit ${drive.name}` : 'New drive'} footer={<>
+      <ErrorNote error={save.error ?? (tab === TABS.length - 1 ? basicsErr : null)} />
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="secondary" icon="arrow_back" disabled={tab === 0} onClick={() => setTab(tab - 1)}>Previous</Button>
+        <span className="mx-auto text-xs text-muted">Step {tab + 1} of {TABS.length}</span>
+        {tab < TABS.length - 1
+          ? <Button type="button" onClick={() => setTab(tab + 1)}>Next <Icon name="arrow_forward" /></Button>
+          : <Button busy={save.busy} disabled={!!basicsErr} icon="check" onClick={() => save.run()}>Save drive</Button>}
+      </div>
+    </>}>
       <div className="flex flex-col gap-5">
-        <Card title="Basics">
+        <Tabs tabs={TABS.map((label, id) => ({ id: String(id), label }))} value={String(tab)} onChange={(v) => setTab(Number(v))} />
+        {tab === 0 && <Card title="Basics">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name">{(id) => <Input id={id} value={f.name} onChange={(e) => set('name', e.target.value)} />}</Field>
-            <Field label="Slug" hint="Used in the public link.">{(id) => <Input id={id} value={f.slug} onChange={(e) => set('slug', e.target.value.toLowerCase())} />}</Field>
+            <Field label="Name">{(id) => <Input id={id} value={f.name} autoFocus onChange={(e) => set('name', e.target.value)} />}</Field>
+            <Field label="Slug" hint="Used in the public link, like campus-2027." error={f.slug && basicsErr?.startsWith('The slug') ? basicsErr : null}>{(id) => <Input id={id} value={f.slug} onChange={(e) => set('slug', e.target.value.toLowerCase())} />}</Field>
             <Field label="Description" className="sm:col-span-2">{(id) => <Textarea id={id} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} />}</Field>
             <Field label="Roles" hint="One per line: Title | technical or marketing">{(id) => <Textarea id={id} value={f.rolesText} onChange={(e) => set('rolesText', e.target.value)} />}</Field>
             <Field label="Key dates" hint="One per line: Label | YYYY-MM-DD">{(id) => <Textarea id={id} value={f.datesText} onChange={(e) => set('datesText', e.target.value)} />}</Field>
@@ -105,8 +119,8 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
             <Field label="Registration closes">{(id) => <Input id={id} type="datetime-local" value={toLocalInput(f.registrationClosesAt)} onChange={(e) => set('registrationClosesAt', fromLocalInput(e.target.value))} />}</Field>
             <Field label="Logo (optional)">{(id) => <Input id={id} type="file" accept="image/png,image/jpeg" className="pt-2" onChange={(e) => setLogo(e.target.files?.[0])} />}</Field>
           </div>
-        </Card>
-        <Card title="Eligibility">
+        </Card>}
+        {tab === 1 && <Card title="Eligibility">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Passing years" hint="Comma separated">{(id) => <Input id={id} value={f.passingYearsText} onChange={(e) => set('passingYearsText', e.target.value)} />}</Field>
             <Field label="Max active backlogs">{(id) => <Input id={id} type="number" value={elig.maxActiveBacklogs} onChange={(e) => set('eligibility', { ...elig, maxActiveBacklogs: e.target.value })} />}</Field>
@@ -115,8 +129,8 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
             <Field label="Technical programmes" hint="One per line: Degree | department codes (optional)">{(id) => <Textarea id={id} value={f.techProg} onChange={(e) => set('techProg', e.target.value)} />}</Field>
             <Field label="Marketing programmes">{(id) => <Textarea id={id} value={f.mktProg} onChange={(e) => set('mktProg', e.target.value)} />}</Field>
           </div>
-        </Card>
-        <Card title="Tracks and test">
+        </Card>}
+        {tab === 2 && <Card title="Tracks and test">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Checkbox label="Technical track" checked={f.tracks.technical.enabled} onChange={(e) => set('tracks', { ...f.tracks, technical: { ...f.tracks.technical, enabled: e.target.checked } })} />
@@ -137,8 +151,8 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
               {(['email', 'sms', 'whatsapp'] as const).map((c) => <Checkbox key={c} label={c === 'sms' ? 'SMS' : c === 'whatsapp' ? 'WhatsApp' : 'Email'} checked={f.channels[c]} onChange={(e) => set('channels', { ...f.channels, [c]: e.target.checked })} />)}
             </div>
           </div>
-        </Card>
-        <Card title="Colleges">
+        </Card>}
+        {tab === 3 && <Card title="Colleges">
           {colleges.loading ? <Loading /> : (
             <div className="grid gap-2 sm:grid-cols-2">
               {colleges.data?.filter((c) => c.active).map((c) => (
@@ -146,9 +160,7 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
               ))}
             </div>
           )}
-        </Card>
-        <ErrorNote error={save.error} />
-        <div className="flex gap-2"><Button busy={save.busy} onClick={() => save.run()}>Save drive</Button><Button variant="secondary" onClick={onClose}>Cancel</Button></div>
+        </Card>}
       </div>
     </Drawer>
   );
@@ -267,47 +279,71 @@ export function Colleges() {
 }
 
 // ---------- staff ----------
-const ROLE_LABEL: Record<string, string> = { campus_admin: 'Recruitment admin', campus_coordinator: 'Drive coordinator', campus_proctor: 'Proctor', campus_interviewer: 'Interviewer', examiner: 'Question reviewer' };
 export function Staff() {
   const { data, loading, reload } = useApi<any[]>('/campus/staff');
   const [edit, setEdit] = useState<any>(null);
+  const [q, setQ] = useState('');
+  const activity = useApi<any[]>(edit?.id ? `/campus/staff/${edit.id}/activity` : null);
   const toast = useToast();
   const save = useAction(async () => {
-    const body = { roles: edit.roles, extraPermissions: edit.keyRead ? ['campus-key:read'] : [], ...(edit.password ? { password: edit.password } : {}) };
-    if (edit.id) await api(`/campus/staff/${edit.id}`, { method: 'PATCH', body: { ...body, active: edit.active } });
+    const body = { roles: edit.roles, extraPermissions: edit.keyRead ? ['campus-key:read'] : [], designation: edit.designation || null, ...(edit.password ? { password: edit.password } : {}) };
+    if (edit.id) await api(`/campus/staff/${edit.id}`, { method: 'PATCH', body: { ...body, name: edit.name, active: edit.active } });
     else await api('/campus/staff', { body: { ...body, name: edit.name, email: edit.email, password: edit.password } });
-    toast('Saved'); setEdit(null); reload();
+    toast('Saved ✅'); setEdit(null); reload();
   });
   if (loading && !data) return <Loading />;
+  const rows = (data ?? []).filter((r) => !q || `${r.name} ${r.email} ${r.designation ?? ''}`.toLowerCase().includes(q.toLowerCase()));
+  const errs: Record<string, string | null> = edit ? staffErrs(edit) : {};
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Staff" sub="Answer keys are visible only to people with the confidential key permission." actions={<Button onClick={() => setEdit({ name: '', email: '', password: '', roles: [], keyRead: false, active: true })}>Add staff</Button>} />
-      <Card pad={false}>
-        <DataTable rows={data ?? []} rowKey={(r) => r.id} onRow={(r) => setEdit({ ...r, keyRead: r.extra_permissions.includes('campus-key:read'), password: '' })}
+      <PageHeader title="Staff" sub="Profiles, roles and sign-in for everyone who uses the console. Answer keys are visible only with the confidential key permission."
+        actions={<Button icon="person_add" onClick={() => setEdit({ name: '', email: '', password: '', designation: '', roles: [], keyRead: false, active: true })}>Add staff</Button>} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {[['👥', 'Staff', data?.length ?? 0], ['✅', 'Active', (data ?? []).filter((r) => r.active).length], ['👑', 'Super admins', (data ?? []).filter((r) => r.roles.includes('campus_admin')).length]].map(([e, l, v]) => (
+          <div key={l as string} className="flex flex-col gap-1 rounded-[24px] border border-line bg-surface p-3 shadow-elev-1 sm:flex-row sm:items-center sm:gap-3 sm:p-4"><span className="text-xl sm:text-2xl">{e}</span><div><div className="text-2xl font-semibold">{v}</div><div className="text-xs text-muted">{l}</div></div></div>
+        ))}
+      </div>
+      <Card pad={false} actions={<Input aria-label="Search staff" placeholder="Search name, email or designation" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />} title="Team">
+        <DataTable rows={rows} rowKey={(r) => r.id} onRow={(r) => setEdit({ ...r, designation: r.designation ?? '', keyRead: r.extra_permissions.includes('campus-key:read'), password: '' })}
           columns={[
-            { key: 'name', label: 'Name' }, { key: 'email', label: 'Email' },
-            { key: 'roles', label: 'Roles', render: (r) => <div className="flex flex-wrap gap-1">{r.roles.map((x: string) => <Tag key={x} tone="brand">{ROLE_LABEL[x] ?? x}</Tag>)}{r.extra_permissions.includes('campus-key:read') && <Tag tone="violet">Key access</Tag>}</div> },
+            { key: 'name', label: 'Name', render: (r) => <div className="flex items-center gap-3"><Avatar name={r.name} /><div><div className="font-medium">{r.name}</div><div className="text-xs text-muted">{r.designation || r.email}</div></div></div> },
+            { key: 'email', label: 'Email' },
+            { key: 'roles', label: 'Roles', render: (r) => <div className="flex flex-wrap gap-1">{r.roles.map((x: string) => <Tag key={x} tone={x === 'campus_admin' ? 'amber' : 'brand'}>{ROLE_EMOJI[x]} {ROLE_LABEL[x] ?? x}</Tag>)}{r.extra_permissions.includes('campus-key:read') && <Tag tone="violet">Key access</Tag>}</div> },
+            { key: 'last_login_at', label: 'Last sign-in', render: (r) => <span className="whitespace-nowrap text-sm text-muted">{r.last_login_at ? fmtDateTime(r.last_login_at) : 'Never'}</span> },
             { key: 'active', label: 'Status', render: (r) => <Tag tone={r.active ? 'green' : 'grey'}>{r.active ? 'Active' : 'Disabled'}</Tag> },
           ]} />
       </Card>
-      <Dialog open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? edit.name : 'Add staff'} footer={<Button busy={save.busy} disabled={!edit || bad(staffErrs(edit))} onClick={() => save.run()}>Save</Button>}>
+      <Drawer open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `${edit.name}` : 'Add staff'}
+        footer={edit && <div className="flex items-center gap-3"><ErrorNote error={save.error} /><Button className="ml-auto" busy={save.busy} disabled={bad(staffErrs(edit))} onClick={() => save.run()}>Save</Button></div>}>
         {edit && (
-          <div className="flex flex-col gap-4">
-            {!edit.id && <>
-              <Field label="Name" error={edit.name && staffErrs(edit).name}>{(id) => <Input id={id} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}</Field>
-              <Field label="Email" error={edit.email && staffErrs(edit).email}>{(id) => <Input id={id} type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />}</Field>
-            </>}
-            <Field label={edit.id ? 'New password (optional)' : 'Password'} hint="At least 8 characters" error={edit.password && staffErrs(edit).password}>{(id) => <Input id={id} type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />}</Field>
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink-soft">Roles</span>
-              {Object.entries(ROLE_LABEL).map(([k, v]) => <Checkbox key={k} label={v} checked={edit.roles.includes(k)} onChange={(e) => setEdit({ ...edit, roles: e.target.checked ? [...edit.roles, k] : edit.roles.filter((x: string) => x !== k) })} />)}
-            </div>
-            <Checkbox label="Confidential answer-key access (campus-key:read)" checked={edit.keyRead} onChange={(e) => setEdit({ ...edit, keyRead: e.target.checked })} />
-            {edit.id && <Checkbox label="Active" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />}
-            <ErrorNote error={save.error} />
-          </div>
+          <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!bad(staffErrs(edit))) save.run(); }}>
+            {edit.id && (
+              <div className="flex items-center gap-4 rounded-[24px] bg-navy-gradient p-4 text-on-navy">
+                <Avatar name={edit.name} className="size-12 text-lg" />
+                <div className="min-w-0"><div className="font-semibold text-white">{edit.email}</div><div className="text-xs text-on-navy-soft">Last sign-in {edit.last_login_at ? fmtDateTime(edit.last_login_at) : 'never'}</div></div>
+              </div>
+            )}
+            <Card title="Profile 🪪">
+              <div className="flex flex-col gap-4">
+                <Field label="Name" error={edit.name && errs.name}>{(id) => <Input id={id} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}</Field>
+                {!edit.id && <Field label="Email" error={edit.email && errs.email}>{(id) => <Input id={id} type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />}</Field>}
+                <Field label="Designation" hint="e.g. Placement officer">{(id) => <Input id={id} value={edit.designation} maxLength={80} onChange={(e) => setEdit({ ...edit, designation: e.target.value })} />}</Field>
+                <Field label={edit.id ? 'Reset password (optional)' : 'Password'} hint="At least 8 characters; they sign in with their email and this password" error={edit.password && errs.password}>{(id) => <Input id={id} type="password" autoComplete="new-password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />}</Field>
+              </div>
+            </Card>
+            <Card title="Access 🔑">
+              <div className="flex flex-col gap-2">
+                {Object.entries(ROLE_LABEL).map(([k, v]) => <Checkbox key={k} label={`${ROLE_EMOJI[k]} ${v}`} checked={edit.roles.includes(k)} onChange={(e) => setEdit({ ...edit, roles: e.target.checked ? [...edit.roles, k] : edit.roles.filter((x: string) => x !== k) })} />)}
+                {errs.roles && <p className="text-xs text-status-red">{errs.roles}</p>}
+                <div className="my-1 border-t border-line" />
+                <Checkbox label="Confidential answer-key access (campus-key:read)" checked={edit.keyRead} onChange={(e) => setEdit({ ...edit, keyRead: e.target.checked })} />
+                {edit.id && <Checkbox label="Active: can sign in" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />}
+              </div>
+            </Card>
+            {edit.id && <Card title="Recent activity 🕒">{activity.loading && !activity.data ? <Loading /> : <Activity rows={activity.data ?? []} />}</Card>}
+          </form>
         )}
-      </Dialog>
+      </Drawer>
     </div>
   );
 }

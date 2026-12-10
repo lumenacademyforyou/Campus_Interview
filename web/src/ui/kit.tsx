@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as KeyEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
 import { downloadRows, type ApiError } from '../lib/api.ts';
+import { BACKDROP_HTML, DOODLES, type Doodle as DoodleName } from './art.ts';
 import type { Tone } from '../lib/format.ts';
 import { useTheme } from './theme.ts';
 
@@ -140,20 +142,32 @@ export const StatTile = ({ label, value, sub, tone, icon }: { label: string; val
   </div>
 );
 
-export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
-  <div className="flex animate-fade-in flex-col gap-3 p-6" role="status" aria-label={label}>
+/** The page backdrop: blue tint, amber glow, thin waves and particles. Render once per app, behind everything. */
+export const Backdrop = () => <div className="app-backdrop" aria-hidden dangerouslySetInnerHTML={{ __html: BACKDROP_HTML }} />;
+
+/** A line-art illustration from art.ts. */
+export const Doodle = ({ name, className }: { name: DoodleName; className?: string }) => (
+  <span className={cx('doodle inline-block', className)} aria-hidden dangerouslySetInnerHTML={{ __html: DOODLES[name] }} />
+);
+
+const LOADING_LINES = ['Getting things ready ☕', 'Fetching the latest numbers 📊', 'Lining everything up ✨', 'Almost there 🚀'];
+export const Loading = ({ label }: { label?: string }) => {
+  const [line] = useState(() => label ?? LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]);
+  return (
+  <div className="flex animate-fade-in flex-col gap-3 p-6" role="status" aria-label={line}>
     <div className="flex items-center gap-3 text-sm text-muted">
-      <span className="size-5 animate-spin rounded-full border-[2.5px] border-brand-500 border-t-transparent" aria-hidden />
-      {label}
+      <Doodle name="loading" className="h-12 w-16" />
+      {line}
     </div>
     <div className="skeleton h-4 w-2/3 rounded-full" />
     <div className="skeleton h-4 w-1/2 rounded-full" />
     <div className="skeleton h-24 w-full rounded-2xl" />
   </div>
-);
-export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <div className="flex animate-fade-in flex-col items-center gap-2 rounded-2xl border border-dashed border-line-strong p-10 text-center">
-    <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Icon name="inbox" className="text-2xl" /></span>
+  );
+};
+export const Empty = ({ title, children, art = 'empty' }: { title: string; children?: ReactNode; art?: DoodleName }) => (
+  <div className="flex animate-fade-in flex-col items-center gap-2 rounded-3xl border border-dashed border-line-strong bg-surface/60 p-10 text-center backdrop-blur-sm">
+    <Doodle name={art} className="mb-2 h-28 w-36" />
     <p className="font-medium">{title}</p>
     {children && <div className="text-sm text-muted">{children}</div>}
   </div>
@@ -190,6 +204,16 @@ function enterSubmits(e: KeyEvent, footer: HTMLElement | null) {
   if (main) { e.preventDefault(); main.click(); }
 }
 
+/** Tab and Shift+Tab stay inside an open dialog or drawer instead of wandering into the page behind it. */
+function trapTab(e: KeyEvent, box: HTMLElement | null) {
+  if (e.key !== 'Tab' || !box || !box.contains(e.target as Node)) return;
+  const f = [...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+  if (!f.length) return;
+  const [first, last] = [f[0], f[f.length - 1]];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
 export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
@@ -198,10 +222,13 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
   const foot = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   if (!open) return null;
-  return (
-    <div onKeyDown={(e) => enterSubmits(e, foot.current)} className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-overlay p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal className={cx('flex max-h-[92vh] w-full animate-slide-up flex-col rounded-t-3xl bg-surface shadow-elev-3 sm:animate-scale-in sm:rounded-3xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
+  // Portalled to <body>: an animated (transformed) page would otherwise become the box that `fixed`
+  // is measured against, and the overlay would stop part-way down the screen.
+  return createPortal(
+    <div onKeyDown={(e) => { trapTab(e, box.current); enterSubmits(e, foot.current); }} className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-overlay p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={box} role="dialog" aria-modal className={cx('flex max-h-[92vh] w-full animate-slide-up flex-col rounded-t-3xl bg-surface shadow-elev-3 sm:animate-scale-in sm:rounded-3xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <header className="flex items-center justify-between px-6 pb-2 pt-5">
           <h2 className="text-lg font-semibold">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
@@ -209,11 +236,13 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
         <div className="overflow-y-auto overscroll-contain px-6 py-3">{children}</div>
         {footer && <footer ref={foot} className="flex justify-end gap-2 px-6 pb-5 pt-3">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-export function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
+export function Drawer({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -221,16 +250,18 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-40 flex animate-fade-in justify-end bg-overlay backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside data-drawer className="flex h-full w-full max-w-2xl animate-slide-in-right flex-col bg-canvas shadow-elev-3 sm:rounded-l-3xl">
+  return createPortal(
+    <div onKeyDown={(e) => trapTab(e, box.current)} className="fixed inset-0 z-40 flex animate-fade-in justify-end bg-overlay backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <aside ref={box} data-drawer role="dialog" aria-modal className="flex h-full w-full max-w-2xl animate-slide-in-right flex-col bg-canvas shadow-elev-3 sm:rounded-l-3xl">
         <header className="flex items-center justify-between border-b border-line bg-surface px-5 py-3 sm:rounded-tl-3xl">
           <h2 className="text-lg font-semibold">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
+        {footer && <footer className="flex flex-col gap-2 border-t border-line bg-surface px-5 py-3 sm:rounded-bl-3xl">{footer}</footer>}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -280,7 +311,7 @@ export function DataTable<R>({ rows, columns, rowKey, onRow, empty = 'Nothing he
         <tbody>
           {sorted.length === 0 && (
             <tr><td colSpan={columns.length + (onSelect ? 1 : 0)} className="px-3 py-12 text-center text-muted">
-              <span className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-sunken"><Icon name="inbox" className="text-xl" /></span>{empty}
+              <Doodle name="empty" className="mx-auto mb-2 block h-20 w-28" />{empty}
             </td></tr>
           )}
           {sorted.map((r) => {

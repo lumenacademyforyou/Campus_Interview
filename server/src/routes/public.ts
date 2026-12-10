@@ -319,7 +319,7 @@ r.post('/auth/login', async (req, res) => {
   if (!user?.active || !(await checkPassword(body.password, user?.password_hash ?? DUMMY_HASH)) || !user.roles.some((x: string) => APP_ACCEPTS.console.includes(x))) {
     throw new HttpError(401, 'invalid_credentials', 'Email or password is wrong');
   }
-  await withTenant(tenant.id, (t) => audit(t, user.id, 'auth.login', 'user', user.id));
+  await withTenant(tenant.id, async (t) => { await t.q('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]); await audit(t, user.id, 'auth.login', 'user', user.id); });
   res.json({ accessToken: sign({ k: 'user', tid: tenant.id, sub: user.id }, 12 * 3600) });
 });
 
@@ -352,6 +352,45 @@ r.get('/auth/me', (req, res) => {
   if (!req.p) throw new HttpError(401, 'unauthenticated', 'Sign in again');
   const t = tenantById(req.p.tenantId)!;
   res.json({ kind: req.p.kind, userId: req.p.userId, name: req.p.name, roles: req.p.roles, permissions: [...req.p.perms], tenant: { slug: t.slug, name: t.name, features: t.features } });
+});
+
+// ---------- my profile (staff) ----------
+const staffOnly = (req: Request) => {
+  if (!req.p || req.p.kind !== 'user' || req.p.roles.every((x) => x === 'candidate')) throw new HttpError(401, 'unauthenticated', 'Sign in again');
+  return req.p;
+};
+const PROFILE_COLS = 'id, name, email, mobile, designation, roles, extra_permissions, last_login_at, created_at';
+r.get('/auth/me/profile', async (req, res) => {
+  const p = staffOnly(req);
+  res.json(await withTenant(p.tenantId!, async (t) => ({
+    ...(await t.one(`SELECT ${PROFILE_COLS} FROM users WHERE id = $1`, [p.userId])),
+    activity: await t.q('SELECT action, entity, at FROM audit_log WHERE actor_id = $1 ORDER BY at DESC LIMIT 30', [p.userId]),
+  })));
+});
+r.patch('/auth/me/profile', async (req, res) => {
+  const p = staffOnly(req);
+  const b = parse(z.object({
+    name: z.string().trim().min(2, 'Enter your full name').max(80),
+    mobile: mobileSchema.nullable().optional(),
+    designation: z.string().trim().max(80).nullable().optional(),
+  }), req.body);
+  res.json(await withTenant(p.tenantId!, async (t) => {
+    const u = await t.one(`UPDATE users SET name = $2, mobile = $3, designation = $4 WHERE id = $1 RETURNING ${PROFILE_COLS}`, [p.userId, b.name, b.mobile || null, b.designation || null]);
+    await audit(t, p.userId!, 'profile.update', 'user', p.userId!);
+    return u;
+  }));
+});
+r.post('/auth/me/password', async (req, res) => {
+  const p = staffOnly(req);
+  const b = parse(z.object({ current: z.string().min(1, 'Enter your current password'), next: z.string().min(8, 'Use at least 8 characters').max(128) }), req.body);
+  limit(`pw:${p.userId}`, 10, 15 * 60_000);
+  await withTenant(p.tenantId!, async (t) => {
+    const u = await t.one('SELECT password_hash FROM users WHERE id = $1', [p.userId]);
+    if (!u?.password_hash || !(await checkPassword(b.current, u.password_hash))) throw badRequest('wrong_password', 'Your current password is wrong', { field: 'current' });
+    await t.q('UPDATE users SET password_hash = $2 WHERE id = $1', [p.userId, hashPassword(b.next)]);
+    await audit(t, p.userId!, 'profile.password', 'user', p.userId!);
+  });
+  res.json({ ok: true });
 });
 
 // ---------- live events ----------

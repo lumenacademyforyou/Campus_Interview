@@ -196,6 +196,36 @@ describe('scope rules and permissions', () => {
   });
 });
 
+describe('staff profiles', () => {
+  it('a staff member edits their profile and password; sign-in time and activity are recorded', async () => {
+    const admin = await staffToken('admin@scored.test');
+    const made = await call('POST', '/campus/staff', { name: 'Profile Person', email: 'profile@scored.test', password: 'Campus@2027', roles: ['campus_coordinator'], designation: 'Placement officer' }, admin);
+    expect(made.status).toBe(201);
+    const me = await staffToken('profile@scored.test');
+    const p = (await call('GET', '/auth/me/profile', undefined, me)).body;
+    expect(p).toMatchObject({ name: 'Profile Person', designation: 'Placement officer' });
+    expect(p.last_login_at).toBeTruthy();
+    expect(p.activity[0].action).toBe('auth.login');
+    expect((await call('PATCH', '/auth/me/profile', { name: 'P', mobile: null }, me)).status).toBe(400);
+    expect((await call('PATCH', '/auth/me/profile', { name: 'Profile Person', designation: 'Lead' }, me)).body.designation).toBe('Lead');
+    const wrong = await call('POST', '/auth/me/password', { current: 'nope', next: 'Another@2027' }, me);
+    expect(wrong.status).toBe(400);
+    expect((await call('POST', '/auth/me/password', { current: 'Campus@2027', next: 'Another@2027' }, me)).status).toBe(200);
+    expect((await call('POST', '/auth/login', { email: 'profile@scored.test', password: 'Another@2027' })).status).toBe(200);
+    const acts = (await call('GET', `/campus/staff/${made.body.id}/activity`, undefined, admin)).body.map((a: any) => a.action);
+    expect(acts).toEqual(expect.arrayContaining(['profile.update', 'profile.password']));
+    const list = (await call('GET', '/campus/staff', undefined, admin)).body.find((u: any) => u.id === made.body.id);
+    expect(list.last_login_at).toBeTruthy();
+  });
+  it('a shortlist preview needs at least one rule', async () => {
+    const admin = await staffToken('admin@scored.test');
+    const drive = (await call('GET', '/campus/drives', undefined, admin)).body[0];
+    const r = await call('POST', `/campus/drives/${drive.id}/shortlist/preview`, { track: 'technical', rules: {} }, admin);
+    expect(r.status).toBe(400);
+    expect(r.body.error.message).toMatch(/at least one rule/);
+  });
+});
+
 describe('papers', () => {
   it('a locked paper cannot change (trigger)', async () => {
     await expect(withTenant(demo.tenantId, (t) => t.q(`DELETE FROM campus_paper_questions WHERE paper_id = (SELECT id FROM campus_papers WHERE status = 'locked' LIMIT 1)`))).rejects.toThrow(/paper_locked/);
