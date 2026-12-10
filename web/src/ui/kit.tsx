@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as KeyEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { downloadRows, type ApiError } from '../lib/api.ts';
-import { BACKDROP_HTML, DOODLES, type Doodle as DoodleName } from './art.ts';
+import { TIDE_HTML, DOODLES, type Doodle as DoodleName } from './art.ts';
 import type { Tone } from '../lib/format.ts';
 import { useTheme } from './theme.ts';
 
@@ -143,7 +143,7 @@ export const StatTile = ({ label, value, sub, tone, icon }: { label: string; val
 );
 
 /** The page backdrop: blue tint, amber glow, thin waves and particles. Render once per app, behind everything. */
-export const Backdrop = () => <div className="app-backdrop" aria-hidden dangerouslySetInnerHTML={{ __html: BACKDROP_HTML }} />;
+export const Backdrop = () => <div className="app-backdrop" aria-hidden dangerouslySetInnerHTML={{ __html: TIDE_HTML }} />;
 
 /** A line-art illustration from art.ts. */
 export const Doodle = ({ name, className }: { name: DoodleName; className?: string }) => (

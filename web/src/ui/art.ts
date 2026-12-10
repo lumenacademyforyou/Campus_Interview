@@ -4,8 +4,11 @@
  * so every doodle follows the light and dark themes.
  */
 
-/** Thin drifting wave lines and slow particles behind every page (blue tint top-left, amber bottom-right). */
-export const BACKDROP_HTML = `
+/** Behind the apps: a blue and amber gradient that rises and falls slowly, like a tide. */
+export const TIDE_HTML = `<div class="bd-glow bd-glow-blue"></div><div class="bd-glow bd-glow-amber"></div><div class="bd-tide"></div>`;
+
+/** Behind the landing page: the tide plus thin drifting wave lines and slow particles. */
+export const BACKDROP_HTML = `<div class="bd-tide"></div>
 <div class="bd-glow bd-glow-blue"></div><div class="bd-glow bd-glow-amber"></div>
 <svg class="bd-waves" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
   <path class="bd-wave bd-w1" d="M-200 640 C 120 560, 360 720, 680 640 S 1240 560, 1640 650" />

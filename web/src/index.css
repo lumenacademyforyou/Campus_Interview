@@ -248,7 +248,23 @@ body:has([aria-modal="true"], [data-drawer]) { overflow: hidden; }
   85% { opacity: 0.3; }
   100% { transform: translate3d(-12px, -100vh, 0); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .bd-wave, .bd-particles i, .bd-glow, .doodle-float, .doodle-fly, .doodle-draw { animation: none !important; } .bd-particles { display: none; } }
+/* The tide: two soft bands, blue above and amber below, that swell and ebb. */
+.bd-tide {
+  position: absolute; inset: -20% -10%;
+  background:
+    radial-gradient(120% 60% at 30% 0%, color-mix(in oklab, var(--color-brand-500) 12%, transparent), transparent 70%),
+    radial-gradient(120% 60% at 70% 100%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 70%);
+  animation: bd-tide 22s ease-in-out infinite alternate;
+}
+@keyframes bd-tide { from { transform: translate3d(0, -4%, 0) scaleY(1); } to { transform: translate3d(0, 4%, 0) scaleY(1.08); } }
+/* Dark theme: the lines and sparkles turn light and glow, the opposite of the light theme's ink. */
+[data-theme='dark'] .bd-w1 { stroke: color-mix(in oklab, var(--color-sky) 34%, transparent); }
+[data-theme='dark'] .bd-w2 { stroke: color-mix(in oklab, var(--color-gold) 42%, transparent); }
+[data-theme='dark'] .bd-w3 { stroke: color-mix(in oklab, white 22%, transparent); }
+[data-theme='dark'] .bd-particles i { background: color-mix(in oklab, white 70%, var(--color-gold)); box-shadow: 0 0 6px color-mix(in oklab, var(--color-gold) 70%, transparent); }
+:root:not([data-theme='dark']) .bd-w1 { stroke: color-mix(in oklab, var(--color-navy, #0b2a5b) 22%, transparent); }
+:root:not([data-theme='dark']) .bd-particles i { background: color-mix(in oklab, var(--color-navy, #0b2a5b) 55%, var(--color-brand-500)); }
+@media (prefers-reduced-motion: reduce) { .bd-tide, .bd-wave, .bd-particles i, .bd-glow, .doodle-float, .doodle-fly, .doodle-draw { animation: none !important; } .bd-particles { display: none; } }
 /* Pages on the backdrop let it show through. */
 body { background: var(--color-canvas); }
 

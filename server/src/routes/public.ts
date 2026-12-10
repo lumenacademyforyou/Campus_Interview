@@ -312,9 +312,12 @@ const DUMMY_HASH = hashPassword(randomToken());
 r.post('/auth/login', async (req, res) => {
   const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string().min(1) }), req.body);
   const tenant = tenantOf(req);
-  limit(`login:${body.email}`, 10, 15 * 60_000);
-  limit(`login:ip:${req.ip}`, 50, 15 * 60_000);
   const user = await withTenant(tenant.id, (t) => t.one('SELECT id, name, password_hash, roles, active FROM users WHERE lower(email) = $1', [body.email]));
+  // Admins are never told "too many tries" (product decision); everyone else is limited.
+  if (!(user?.active && user.roles.includes('campus_admin'))) {
+    limit(`login:${body.email}`, 10, 15 * 60_000);
+    limit(`login:ip:${req.ip}`, 50, 15 * 60_000);
+  }
   // Hash even for an unknown email, so the answer takes as long whether or not the account exists.
   if (!user?.active || !(await checkPassword(body.password, user?.password_hash ?? DUMMY_HASH)) || !user.roles.some((x: string) => APP_ACCEPTS.console.includes(x))) {
     throw new HttpError(401, 'invalid_credentials', 'Email or password is wrong');
