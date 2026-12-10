@@ -10,6 +10,7 @@ import { r as publicRoutes } from './routes/public.ts';
 import { r as deliveryRoutes } from './routes/delivery.ts';
 import { r as candidateRoutes } from './routes/candidate.ts';
 import { r as setupRoutes } from './routes/admin-setup.ts';
+import { r as yearRoutes } from './routes/admin-years.ts';
 import { r as testingRoutes } from './routes/admin-testing.ts';
 import { r as interviewRoutes } from './routes/admin-interviews.ts';
 import { r as reportRoutes } from './routes/reports.ts';
@@ -47,7 +48,7 @@ export async function createApp(dbDir = config.dbDir) {
   });
 
   app.use('/api', express.json({ limit: '4mb' }), authenticate);
-  for (const r of [publicRoutes, deliveryRoutes, candidateRoutes, setupRoutes, testingRoutes, interviewRoutes, reportRoutes]) app.use('/api', r);
+  for (const r of [publicRoutes, deliveryRoutes, candidateRoutes, setupRoutes, yearRoutes, testingRoutes, interviewRoutes, reportRoutes]) app.use('/api', r);
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'No such endpoint' } }));
   app.use(errorHandler);
 

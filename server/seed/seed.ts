@@ -147,14 +147,15 @@ export async function seedDemo() {
 
     const day = 86400_000;
     const now = Date.now();
+    const year = await t.one(`INSERT INTO campus_years (name, starts_on, ends_on, status, is_current, target_hires) VALUES ('Campus Hiring 2027', '2026-06-01', '2027-05-31', 'active', true, 40) RETURNING id`);
     const drive = await t.one(
-      `INSERT INTO campus_drives (slug, name, description, status, roles, ctc_band, locations, key_dates, registration_opens_at, registration_closes_at, eligibility, tracks, channels)
-       VALUES ('campus-2027', 'Scored Campus Hiring 2027', $1, 'registration_open', $2, '₹6–9 LPA', '{Chennai,Bengaluru,Coimbatore}', $3, $4, $5, $6, $7, '{"email": true, "sms": false, "whatsapp": false}') RETURNING *`,
+      `INSERT INTO campus_drives (slug, name, description, status, roles, ctc_band, locations, key_dates, registration_opens_at, registration_closes_at, eligibility, tracks, channels, year_id)
+       VALUES ('campus-2027', 'Scored Campus Hiring 2027', $1, 'registration_open', $2, '₹6–9 LPA', '{Chennai,Bengaluru,Coimbatore}', $3, $4, $5, $6, $7, '{"email": true, "sms": false, "whatsapp": false}', $8) RETURNING *`,
       [
         'Join Scored as a graduate engineer or marketing associate. Register, take the practice test, sit the proctored online test in your college lab, and meet our interview panels.',
         JSON.stringify([{ title: 'Graduate Engineer Trainee', track: 'technical' }, { title: 'Marketing Associate', track: 'marketing' }]),
         JSON.stringify([{ label: 'Registration closes', date: new Date(now + 30 * day).toISOString().slice(0, 10) }, { label: 'Online test', date: new Date(now + 35 * day).toISOString().slice(0, 10) }, { label: 'Interviews', date: new Date(now + 45 * day).toISOString().slice(0, 10) }]),
-        new Date(now - 7 * day), new Date(now + 30 * day), DEFAULT_ELIGIBILITY, { technical: { enabled: true, languages: ['python', 'java'] }, marketing: { enabled: true } },
+        new Date(now - 7 * day), new Date(now + 30 * day), DEFAULT_ELIGIBILITY, { technical: { enabled: true, languages: ['python', 'java'] }, marketing: { enabled: true } }, year.id,
       ],
     );
     for (const c of colleges) await t.q('INSERT INTO campus_drive_colleges (drive_id, college_id) VALUES ($1, $2)', [drive.id, c.id]);

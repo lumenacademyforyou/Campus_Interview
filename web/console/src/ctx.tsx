@@ -3,10 +3,21 @@ import { cx } from '../../src/ui/kit.tsx';
 
 export interface Me { userId: string; name: string; roles: string[]; permissions: string[]; tenant: { slug: string; name: string; features: string[] } }
 export interface Drive { id: string; name: string; slug: string; status: string; registrations: number; [k: string]: any }
-export interface Ctx { me: Me; can: (...perms: string[]) => boolean; drives: Drive[]; drive: Drive | null; setDriveId: (id: string) => void; reloadDrives: () => void }
+export interface Year { id: string; name: string; startsOn: string; endsOn: string; status: 'planning' | 'active' | 'archived'; isCurrent: boolean; targetHires: number | null; notes: string | null; drives: number; openDrives: number; registrations: number; offers: number; accepted: number }
+export interface Ctx {
+  me: Me; can: (...perms: string[]) => boolean;
+  /** Drives of the hiring year being looked at; `allDrives` holds every year's. */
+  drives: Drive[]; allDrives: Drive[]; drive: Drive | null; setDriveId: (id: string) => void; reloadDrives: () => void;
+  years: Year[]; year: Year | null; setYearId: (id: string) => void; reloadYears: () => void;
+}
 
 export const ConsoleCtx = createContext<Ctx>(null as any);
 export const useConsole = () => useContext(ConsoleCtx);
+
+export function useYearId() {
+  const [id, set] = useState(() => localStorage.getItem('console-year') ?? '');
+  return [id, (v: string) => { localStorage.setItem('console-year', v); set(v); }] as const;
+}
 
 export function useDriveId() {
   const [id, set] = useState(() => localStorage.getItem('console-drive') ?? '');

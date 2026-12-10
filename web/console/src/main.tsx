@@ -1,4 +1,5 @@
 import { MyProfile, ROLE_LABEL } from './pages/profile.tsx';
+import { HiringYear } from './pages/year.tsx';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +8,7 @@ import { api, getToken, setSessionKey, setToken, useAction, useApi } from '../..
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
 import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
-import { ConsoleCtx, useDriveId, type Drive, type Me } from './ctx.tsx';
+import { ConsoleCtx, useDriveId, useYearId, type Drive, type Me, type Year } from './ctx.tsx';
 import { Audit, Colleges, Drives, Overview, Staff } from './pages/setup.tsx';
 import { Candidates } from './pages/candidates.tsx';
 import { Monitor, Papers, Questions, Sessions } from './pages/testing.tsx';
@@ -19,6 +20,7 @@ setSessionKey('console');
 document.documentElement.classList.add('dense');
 
 const NAV: { to: string; icon: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
+  { to: 'year', icon: 'calendar_month', label: 'Hiring year', perms: ['campus:manage'], el: <HiringYear />, group: 'Drive' },
   { to: 'overview', icon: 'dashboard', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
   { to: 'drives', icon: 'route', label: 'Drives', perms: ['campus:manage'], el: <Drives />, group: 'Drive' },
   { to: 'colleges', icon: 'school', label: 'Colleges', perms: ['campus:manage'], el: <Colleges />, group: 'Drive' },
@@ -91,7 +93,9 @@ function Shell() {
   const nav = useNavigate();
   const me = useApi<Me>(getToken() ? '/auth/me' : null);
   const drives = useApi<Drive[]>(me.data ? '/campus/drives' : null, [me.data]);
+  const years = useApi<Year[]>(me.data ? '/campus/years' : null, [me.data]);
   const [driveId, setDriveId] = useDriveId();
+  const [yearId, setYearId] = useYearId();
   const loc = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
@@ -101,10 +105,13 @@ function Shell() {
   }, [nav]);
   if (!getToken()) return <Navigate to="/login" replace />;
   if (me.error) return <div className="p-10"><ErrorNote error={me.error} /></div>;
-  if (!me.data || (drives.loading && !drives.data)) return <Loading />;
+  if (!me.data || (drives.loading && !drives.data) || (years.loading && !years.data)) return <Loading />;
   const perms = new Set(me.data.permissions);
   const can = (...p: string[]) => p.some((x) => perms.has(x));
-  const list = drives.data ?? [];
+  const yearList = years.data ?? [];
+  const year = yearList.find((y) => y.id === yearId) ?? yearList.find((y) => y.isCurrent) ?? yearList[0] ?? null;
+  const allDrives = drives.data ?? [];
+  const list = year ? allDrives.filter((d) => d.yearId === year.id) : allDrives;
   const drive = list.find((d) => d.id === driveId) ?? list[0] ?? null;
   const items = NAV.filter((n) => !n.perms.length || can(...n.perms));
   const groups = [...new Set(items.map((n) => n.group))];
@@ -144,7 +151,7 @@ function Shell() {
     </>
   );
   return (
-    <ConsoleCtx.Provider value={{ me: me.data, can, drives: list, drive, setDriveId, reloadDrives: drives.reload }}>
+    <ConsoleCtx.Provider value={{ me: me.data, can, drives: list, allDrives, drive, setDriveId, reloadDrives: drives.reload, years: yearList, year, setYearId, reloadYears: years.reload }}>
       <div className="flex min-h-full">
         <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col overflow-hidden rounded-[28px] bg-navy-gradient shadow-elev-2 lg:flex">{menu}</aside>
         {navOpen && (
@@ -160,6 +167,11 @@ function Shell() {
               <span className="text-muted">Console</span><Icon name="chevron_right" className="text-muted" /><span className="truncate font-medium">{current?.label ?? 'Home'}</span>
             </div>
             <div className="ml-auto flex min-w-0 items-center gap-2">
+              {yearList.length > 0 && (
+                <Select aria-label="Hiring year" className="hidden h-10 w-auto rounded-full md:block" value={year?.id ?? ''} onChange={(e) => setYearId(e.target.value)}>
+                  {yearList.map((y) => <option key={y.id} value={y.id}>{y.name}{y.isCurrent ? ' · current' : y.status === 'archived' ? ' · archived' : ''}</option>)}
+                </Select>
+              )}
               <Icon name="route" className="hidden text-muted sm:inline-block" />
               <Select aria-label="Drive" className="h-10 w-auto min-w-0 max-w-[60vw] rounded-full sm:min-w-64" value={drive?.id ?? ''} onChange={(e) => setDriveId(e.target.value)}>
                 {list.map((d) => <option key={d.id} value={d.id}>{d.name} · {DRIVE_STATUS_LABEL[d.status]}</option>)}

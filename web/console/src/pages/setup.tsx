@@ -60,6 +60,7 @@ const progParse = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boole
 });
 
 function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: () => void; onSaved: () => void }) {
+  const { year } = useConsole();
   const colleges = useApi<any[]>('/campus/colleges');
   const d = drive ?? {
     name: '', slug: '', description: '', roles: [{ title: 'Graduate Engineer Trainee', track: 'technical' }], ctcBand: '', locations: [], keyDates: [], registrationOpensAt: null, registrationClosesAt: null,
@@ -83,7 +84,7 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
       registrationOpensAt: f.registrationOpensAt ? new Date(f.registrationOpensAt).toISOString() : null, registrationClosesAt: f.registrationClosesAt ? new Date(f.registrationClosesAt).toISOString() : null,
       eligibility: { passingYears: f.passingYearsText.split(',').map((x: string) => Number(x.trim())).filter(Boolean), programmes: { technical: progParse(f.techProg), marketing: progParse(f.mktProg) }, minPercent: Number(f.eligibility.minPercent), minCgpa: Number(f.eligibility.minCgpa), maxActiveBacklogs: Number(f.eligibility.maxActiveBacklogs) },
       tracks: f.tracks, durationMinutes: Number(f.durationMinutes), maxWarnings: Number(f.maxWarnings), lateStartPolicy: f.lateStartPolicy, practiceEnabled: f.practiceEnabled, rescheduleCutoffHours: Number(f.rescheduleCutoffHours),
-      channels: f.channels, collegeIds: f.collegeIds, ...(logo ? { logo: await fileToUpload(logo) } : {}),
+      channels: f.channels, collegeIds: f.collegeIds, ...(logo ? { logo: await fileToUpload(logo) } : {}), ...(!drive && year ? { yearId: year.id } : {}),
     };
     await api(drive ? `/campus/drives/${drive.id}` : '/campus/drives', { method: drive ? 'PATCH' : 'POST', body });
     toast('Drive saved');
@@ -167,8 +168,11 @@ function DriveEditor({ drive, onClose, onSaved }: { drive: any | null; onClose: 
 }
 
 export function Drives() {
-  const { reloadDrives, setDriveId } = useConsole();
-  const { data, error, loading, reload } = useApi<any[]>('/campus/drives');
+  const { reloadDrives, setDriveId, year, reloadYears } = useConsole();
+  const all = useApi<any[]>('/campus/drives');
+  const { error, loading } = all;
+  const reload = () => { all.reload(); reloadYears(); };
+  const data = all.data?.filter((d) => !year || d.yearId === year.id);
   const [edit, setEdit] = useState<any | null | undefined>(undefined);
   const toast = useToast();
   const status = useAction(async (id: string, s: string) => { await api(`/campus/drives/${id}/status`, { body: { status: s } }); toast(`Status: ${DRIVE_STATUS_LABEL[s]}`); reload(); reloadDrives(); });
@@ -176,10 +180,10 @@ export function Drives() {
   if (loading && !data) return <Loading />;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Drives" actions={<Button onClick={() => setEdit(null)}>New drive</Button>} />
+      <PageHeader title="Drives" sub={year ? `${year.name} · a new drive goes into this hiring year` : undefined} actions={<Button icon="add" disabled={year?.status === 'archived'} onClick={() => setEdit(null)}>New drive</Button>} />
       <ErrorNote error={error ?? status.error} />
       <Card pad={false}>
-        <DataTable rows={data ?? []} rowKey={(r) => r.id}
+        <DataTable rows={data ?? []} rowKey={(r) => r.id} empty="No drives in this hiring year yet"
           columns={[
             { key: 'name', label: 'Drive', render: (r) => <button className="text-left font-medium text-brand-700" onClick={() => open(r.id)}>{r.name}</button> },
             { key: 'slug', label: 'Public link', render: (r) => <a className="text-brand-700" href={`/campus/d/${r.slug}`} target="_blank" rel="noreferrer">/d/{r.slug}</a> },

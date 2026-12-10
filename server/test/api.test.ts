@@ -226,6 +226,30 @@ describe('staff profiles', () => {
   });
 });
 
+describe('hiring years', () => {
+  it('starts a year, brings a drive forward as a draft, switches and refuses to archive a year with open drives', async () => {
+    const admin = await staffToken('admin@scored.test');
+    const years = (await call('GET', '/campus/years', undefined, admin)).body;
+    const cur = years.find((y: any) => y.isCurrent);
+    expect(cur).toMatchObject({ name: 'Campus Hiring 2027', drives: 1 });
+    const drive = (await call('GET', '/campus/drives', undefined, admin)).body.find((d: any) => d.yearId === cur.id);
+    expect((await call('POST', '/campus/years', { name: 'Bad', startsOn: '2028-06-01', endsOn: '2028-01-01' }, admin)).status).toBe(400);
+    const made = await call('POST', '/campus/years', { name: 'Campus Hiring 2028', startsOn: '2027-06-01', endsOn: '2028-05-31', targetHires: 50, copyDriveIds: [drive.id], makeCurrent: true }, admin);
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ isCurrent: true, drives: 1, registrations: 0 });
+    const copy = (await call('GET', '/campus/drives', undefined, admin)).body.find((d: any) => d.yearId === made.body.id);
+    expect(copy).toMatchObject({ status: 'draft', slug: 'campus-2028', name: 'Scored Campus Hiring 2028' });
+    expect((await call('GET', `/campus/drives/${copy.id}`, undefined, admin)).body.collegeIds.length).toBeGreaterThan(0);
+    const setup = (await call('GET', `/campus/years/${made.body.id}/setup`, undefined, admin)).body;
+    expect(setup.counts).toMatchObject({ drives: 1, publishedDrives: 0 });
+    expect(setup.counts.rounds).toBeGreaterThan(0);
+    const arch = await call('POST', `/campus/years/${cur.id}/archive`, { archived: true }, admin);
+    expect(arch.status).toBe(400);
+    expect(arch.body.error.code).toBe('open_drives');
+    expect((await call('POST', `/campus/years/${cur.id}/switch`, undefined, admin)).body.isCurrent).toBe(true);
+  });
+});
+
 describe('papers', () => {
   it('a locked paper cannot change (trigger)', async () => {
     await expect(withTenant(demo.tenantId, (t) => t.q(`DELETE FROM campus_paper_questions WHERE paper_id = (SELECT id FROM campus_papers WHERE status = 'locked' LIMIT 1)`))).rejects.toThrow(/paper_locked/);

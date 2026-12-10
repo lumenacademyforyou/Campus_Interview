@@ -18,6 +18,7 @@ export const r = Router();
 // ---------- drives ----------
 const programme = z.object({ degree: z.string().min(1), departments: z.array(z.string().regex(/^\d{2}$/)).optional() });
 const driveSchema = z.object({
+  yearId: uuid.nullable().optional(),
   name: z.string().trim().min(3).max(120),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/, 'Use lower-case letters, digits and hyphens'),
   description: z.string().max(4000).nullable().optional(),
@@ -49,7 +50,7 @@ const driveSchema = z.object({
 });
 
 const driveOut = (d: any, collegeIds: string[] = []) => ({
-  id: d.id, name: d.name, slug: d.slug, description: d.description, status: d.status, roles: d.roles, ctcBand: d.ctc_band, locations: d.locations,
+  id: d.id, yearId: d.year_id ?? null, name: d.name, slug: d.slug, description: d.description, status: d.status, roles: d.roles, ctcBand: d.ctc_band, locations: d.locations,
   keyDates: d.key_dates, registrationOpensAt: d.registration_opens_at, registrationClosesAt: d.registration_closes_at, eligibility: d.eligibility,
   tracks: d.tracks, durationMinutes: d.duration_minutes, maxWarnings: d.max_warnings, lateStartPolicy: d.late_start_policy, practiceEnabled: d.practice_enabled,
   rescheduleCutoffHours: d.reschedule_cutoff_hours, channels: d.channels, logoUrl: documentUrl(d.tenant_id, d.logo_document_id), collegeIds, createdAt: d.created_at,
@@ -90,10 +91,11 @@ r.post('/campus/drives', need('campus:manage'), async (req, res) => {
       const logoId = b.logo ? await saveDocument(t, 'logo', b.logo) : null;
       const d = await t.one(
         `INSERT INTO campus_drives (name, slug, description, roles, ctc_band, locations, key_dates, registration_opens_at, registration_closes_at, eligibility, tracks,
-           duration_minutes, max_warnings, late_start_policy, practice_enabled, reschedule_cutoff_hours, channels, logo_document_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
+           duration_minutes, max_warnings, late_start_policy, practice_enabled, reschedule_cutoff_hours, channels, logo_document_id, year_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+           coalesce($19::uuid, (SELECT id FROM campus_years WHERE is_current))) RETURNING *`,
         [b.name, b.slug, b.description ?? null, JSON.stringify(b.roles), b.ctcBand ?? null, b.locations, JSON.stringify(b.keyDates), b.registrationOpensAt ?? null, b.registrationClosesAt ?? null,
-          b.eligibility, b.tracks, b.durationMinutes, b.maxWarnings, b.lateStartPolicy, b.practiceEnabled, b.rescheduleCutoffHours, b.channels, logoId],
+          b.eligibility, b.tracks, b.durationMinutes, b.maxWarnings, b.lateStartPolicy, b.practiceEnabled, b.rescheduleCutoffHours, b.channels, logoId, b.yearId ?? null],
       );
       await setDriveColleges(t, d.id, b.collegeIds);
       for (const track of ['technical', 'marketing'] as const) {
@@ -127,6 +129,7 @@ r.patch('/campus/drives/:id', need('campus:manage'), async (req, res) => {
           v('rescheduleCutoffHours', 'reschedule_cutoff_hours'), v('channels', 'channels'), logoId],
       );
       if (b.collegeIds) await setDriveColleges(t, d.id, b.collegeIds);
+      if (b.yearId !== undefined) Object.assign(d, await t.one('UPDATE campus_drives SET year_id = $2 WHERE id = $1 RETURNING year_id', [d.id, b.yearId]));
       await audit(t, req.p!.userId, 'drive.update', 'drive', d.id, { fields: Object.keys(b) });
       const ids = (await t.q('SELECT college_id FROM campus_drive_colleges WHERE drive_id = $1', [d.id])).map((x) => x.college_id);
       return driveOut(d, ids);
