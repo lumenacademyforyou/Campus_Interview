@@ -35,12 +35,12 @@ export function Candidates() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Candidates" sub={`${list.data?.length ?? 0} shown`} actions={<ExportButtons name={`${drive.slug}-candidates`} rows={() => (list.data ?? []).map((r) => ({ candidate_id: r.candidate_code, name: r.full_name, email: r.email, mobile: r.mobile, college: r.college, department: r.department, degree: r.degree, passing_year: r.passing_year, aggregate: r.aggregate_value, scale: r.aggregate_scale, track: r.track, language: r.language, stage: r.stage, session: r.session_name }))} />} />
-      <div className="flex flex-wrap gap-2">
+      <div className="filters flex flex-wrap gap-2">
         <Input aria-label="Search" placeholder="Name, ID or email" className="w-56" value={f.q} onChange={set('q')} />
         {colleges.data && <Select aria-label="College" className="w-48" value={f.college} onChange={set('college')}><option value="">All colleges</option>{colleges.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}
         {depts.data && <Select aria-label="Department" className="w-44" value={f.department} onChange={set('department')}><option value="">All departments</option>{depts.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}
         <Select aria-label="Track" className="w-36" value={f.track} onChange={set('track')}><option value="">All tracks</option><option value="technical">Technical</option><option value="marketing">Marketing</option></Select>
-        <Select aria-label="Language" className="w-32" value={f.language} onChange={set('language')}><option value="">Any language</option><option value="python">Python</option><option value="java">Java</option></Select>
+        <Select aria-label="Language" className="w-40" value={f.language} onChange={set('language')}><option value="">Any language</option><option value="python">Python</option><option value="java">Java</option></Select>
         <Select aria-label="Stage" className="w-40" value={f.stage} onChange={set('stage')}><option value="">All stages</option>{Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         <Select aria-label="Session" className="w-44" value={f.session} onChange={set('session')}><option value="">Any session</option>{sessions.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
       </div>

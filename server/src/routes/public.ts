@@ -10,6 +10,7 @@ import { checkEligibility, CGPA_RULE, type EligibilityRules } from '../../../sha
 import { patternByCode } from '../../../shared/patterns.ts';
 import { patternCodeFor } from '../../../shared/types.ts';
 import { APP_ACCEPTS } from '../../../shared/rbac.ts';
+import { check } from '../../../shared/validate.ts';
 
 export const r = Router();
 
@@ -34,6 +35,36 @@ export function strike(key: string) {
 
 const tenantOf = (req: Request) => tenantBySlug(String(req.query.tenant ?? req.body?.tenantSlug ?? config.defaultTenant));
 const mobileSchema = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number');
+/** A string run through one of the shared form checks, so the API says what the form says. */
+const checked = (c: (v: string) => string | null) => z.string().trim().superRefine((v, ctx) => { const m = c(v); if (m) ctx.addIssue({ code: 'custom', message: m }); });
+/** A CGPA is out of 10; the schema alone only knows 0–100. */
+export function checkAggregate(b: { aggregateValue: number; aggregateScale: 'percent' | 'cgpa10' }) {
+  const m = check.aggregate(b.aggregateScale)(String(b.aggregateValue));
+  if (m) throw badRequest('aggregate_invalid', m);
+}
+
+/**
+ * Why this mobile and email can't register for the drive, or null. Checked before the
+ * candidate fills in the rest, and again on submit.
+ */
+async function identityProblem(t: Tx, driveId: string, mobile: string, email?: string) {
+  const byMobile = await t.one('SELECT id, email, candidate_code FROM campus_candidates WHERE mobile = $1', [mobile]);
+  if (byMobile && (await t.one('SELECT 1 FROM campus_registrations WHERE drive_id = $1 AND candidate_id = $2', [driveId, byMobile.id]))) {
+    return { code: 'already_registered', message: `This mobile number is already registered for this drive, with Candidate ID ${byMobile.candidate_code}. Sign in instead.`, field: 'mobile' };
+  }
+  if (!email) return null;
+  const e = email.toLowerCase();
+  if (byMobile && byMobile.email.toLowerCase() !== e) {
+    const [u, dom] = byMobile.email.split('@');
+    return { code: 'identity_mismatch', message: `This mobile number is registered with the email ${u.slice(0, 2)}•••@${dom}. Use that email, or sign in.`, field: 'email' };
+  }
+  const byEmail = await t.one('SELECT mobile FROM campus_candidates WHERE lower(email) = $1', [e]);
+  if (byEmail && byEmail.mobile !== mobile) return { code: 'identity_mismatch', message: `This email is registered with another mobile number ending ${byEmail.mobile.slice(-4)}. Use that number, or a different email.`, field: 'email' };
+  if (!byMobile && (await t.one(`SELECT 1 FROM users WHERE lower(email) = $1`, [e]))) return { code: 'email_taken', message: 'This email already belongs to an account here. Use a different email.', field: 'email' };
+  if (!byMobile && (await t.one(`SELECT 1 FROM users WHERE mobile = $1`, [mobile]))) return { code: 'mobile_taken', message: 'This mobile number already belongs to an account here. Sign in, or use a different number.', field: 'mobile' };
+  return null;
+}
+
 
 // ---------- OTP ----------
 async function createOtp(t: Tx, mobile: string, purpose: string) {
@@ -117,11 +148,25 @@ r.post('/public/campus/registrations/otp', async (req, res) => {
 });
 
 r.post('/public/campus/registrations/otp/verify', async (req, res) => {
-  const body = parse(z.object({ mobile: mobileSchema, code: z.string().min(4).max(8) }), req.body);
+  const body = parse(z.object({ mobile: mobileSchema, code: z.string().min(4).max(8), driveSlug: z.string().optional() }), req.body);
   const tenant = tenantOf(req);
   const ok = await withTenant(tenant.id, (t) => checkOtp(t, body.mobile, 'campus_registration', body.code));
   if (!ok) throw badRequest('otp_invalid', 'That code is wrong or has expired');
-  res.json({ otpToken: sign({ k: 'otp', tid: tenant.id, mobile: body.mobile }, 30 * 60) });
+  const problem = body.driveSlug
+    ? await withTenant(tenant.id, async (t) => identityProblem(t, (await loadPublishedDrive(t, body.driveSlug!)).d.id, body.mobile))
+    : null;
+  res.json({ otpToken: sign({ k: 'otp', tid: tenant.id, mobile: body.mobile }, 30 * 60), problem });
+});
+
+/** Checks the mobile and email together before the candidate fills in the rest. */
+r.post('/public/campus/registrations/check', async (req, res) => {
+  const body = parse(z.object({ driveSlug: z.string(), otpToken: z.string(), email: checked(check.email) }), req.body);
+  const tenant = tenantOf(req);
+  limit(`regcheck:ip:${req.ip}`, 150, 15 * 60_000);
+  const otp = verify<{ k: string; tid: string; mobile: string }>(body.otpToken);
+  if (!otp || otp.k !== 'otp' || otp.tid !== tenant.id) throw badRequest('otp_required', 'Verify your mobile number again');
+  const problem = await withTenant(tenant.id, async (t) => identityProblem(t, (await loadPublishedDrive(t, body.driveSlug)).d.id, otp.mobile, body.email));
+  res.json({ problem });
 });
 
 const upload = z.object({ filename: z.string().min(1), mime: z.string(), dataBase64: z.string().min(1) });
@@ -139,10 +184,10 @@ export const academicSchema = z.object({
 const registrationSchema = academicSchema.extend({
   driveSlug: z.string(),
   otpToken: z.string(),
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().toLowerCase().email(),
+  fullName: checked(check.name),
+  email: checked(check.email).transform((v) => v.toLowerCase()),
   mobile: mobileSchema,
-  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dateOfBirth: checked(check.dateOfBirth()),
   gender: z.string().trim().max(30).nullable().optional(),
   resume: upload,
   photo: upload,
@@ -164,6 +209,7 @@ r.post('/public/campus/registrations', async (req, res) => {
   const otp = verify<{ k: string; tid: string; mobile: string }>(body.otpToken);
   if (!otp || otp.k !== 'otp' || otp.tid !== tenant.id || otp.mobile !== body.mobile) throw badRequest('otp_required', 'Verify your mobile number again');
   if (body.track === 'technical' && !body.language) throw badRequest('language_required', 'Choose Python or Java');
+  checkAggregate(body);
   const language = body.track === 'technical' ? body.language! : null;
   const out = await withTenant(tenant.id, async (t) => {
     const { d } = await loadPublishedDrive(t, body.driveSlug);
@@ -176,11 +222,9 @@ r.post('/public/campus/registrations', async (req, res) => {
     const dept = await t.one('SELECT code FROM campus_departments WHERE id = $1', [body.departmentId]);
     if (!college || !dept) throw badRequest('unknown_college', 'Choose your college and department');
 
-    let cand = await t.one('SELECT * FROM campus_candidates WHERE mobile = $1 OR lower(email) = $2', [body.mobile, body.email]);
-    if (cand && (cand.mobile !== body.mobile || cand.email.toLowerCase() !== body.email)) throw conflict('identity_mismatch', 'This email or mobile is already registered with different details. Sign in with your registered mobile.');
-    if (cand && (await t.one('SELECT 1 FROM campus_registrations WHERE drive_id = $1 AND candidate_id = $2', [d.id, cand.id]))) {
-      throw conflict('already_registered', `You're already registered for this drive. Your Candidate ID is ${cand.candidate_code}.`);
-    }
+    const problem = await identityProblem(t, d.id, body.mobile, body.email);
+    if (problem) throw conflict(problem.code, problem.message, { field: problem.field });
+    let cand = await t.one('SELECT * FROM campus_candidates WHERE mobile = $1', [body.mobile]);
     const resumeId = await saveDocument(t, 'resume', body.resume);
     const photoId = await saveDocument(t, 'photo', body.photo);
     const fields = [body.fullName, body.dateOfBirth, body.gender ?? null, body.degree, body.passingYear, body.aggregateValue, body.aggregateScale, body.activeBacklogs, resumeId, photoId];

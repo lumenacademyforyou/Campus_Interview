@@ -231,6 +231,34 @@ describe('registration', () => {
     expect(r.body.eligible).toBe(true);
     expect((await call('POST', '/public/campus/registrations', { ...body })).body.error.code).toBe('already_registered');
   });
+
+  it('says up front when a mobile or email is taken, and checks names, dates and CGPA', async () => {
+    const verify = async (mobile: string) => {
+      const otp = await call('POST', '/public/campus/registrations/otp', { driveSlug: 'campus-2027', mobile });
+      return (await call('POST', '/public/campus/registrations/otp/verify', { mobile, code: otp.body.devCode, driveSlug: 'campus-2027' })).body;
+    };
+    // Registered in the test above: the code check already says so.
+    expect((await verify('9000000001')).problem.code).toBe('already_registered');
+    const fresh = await verify('9000000002');
+    expect(fresh.problem).toBeNull();
+    const ask = (email: string) => call('POST', '/public/campus/registrations/check', { driveSlug: 'campus-2027', otpToken: fresh.otpToken, email });
+    expect((await ask('test.person@x.test')).body.problem.code).toBe('identity_mismatch');
+    expect((await ask('admin@scored.test')).body.problem.code).toBe('email_taken');
+    expect((await ask('new.person@x.test')).body.problem).toBeNull();
+    expect((await ask('not-an-email')).body.error.message).toMatch(/valid email/);
+
+    const drive = (await call('GET', '/public/campus/drives/campus-2027')).body;
+    const base = {
+      driveSlug: 'campus-2027', otpToken: fresh.otpToken, mobile: '9000000002', email: 'new.person@x.test', fullName: 'New Person', dateOfBirth: '2004-01-02',
+      collegeId: drive.colleges[0].id, departmentId: drive.departments[0].id, degree: 'B.Tech', passingYear: 2027, aggregateValue: 8.1, aggregateScale: 'cgpa10', activeBacklogs: 0, track: 'marketing',
+      resume: { filename: 'cv.pdf', mime: 'application/pdf', dataBase64: 'JVBERi0=' }, photo: { filename: 'p.png', mime: 'image/png', dataBase64: 'iVBORw0=' }, consents: { dataUse: true, communications: true },
+    };
+    const reg = (x: object) => call('POST', '/public/campus/registrations', { ...base, ...x });
+    expect((await reg({ fullName: 'R2D2 <script>' })).body.error.message).toMatch(/letters/);
+    expect((await reg({ dateOfBirth: '2004-02-30' })).body.error.message).toBe('Enter a valid date');
+    expect((await reg({ dateOfBirth: '2099-01-01' })).body.error.message).toMatch(/future/);
+    expect((await reg({ aggregateValue: 81 })).body.error.message).toMatch(/out of 10/);
+  });
 });
 
 describe('go-live: probes and headers', () => {

@@ -3,6 +3,22 @@ import { Link } from 'react-router-dom';
 import { api, fileToUpload, useAction, useApi } from '../../../src/lib/api.ts';
 import { DRIVE_STATUS_LABEL, fmtDateTime, fromLocalInput, STAGE_LABEL, toLocalInput } from '../../../src/lib/format.ts';
 import { Button, Card, Checkbox, DataTable, Dialog, Drawer, ErrorNote, Field, Input, Loading, Notice, PageHeader, Select, StatTile, Tag, Textarea, useToast } from '../../../src/ui/kit.tsx';
+import { check } from '../../../../shared/validate.ts';
+
+/** A message only once something is typed, so empty forms don't open in red. */
+const typed = (v: unknown, c: (s: string) => string | null) => (String(v ?? '') ? c(String(v)) : null);
+const collegeErrs = (e: any) => ({
+  code: /^[A-Z0-9]{3}$/.test(String(e.code ?? '').toUpperCase()) ? null : 'Three letters or digits',
+  name: String(e.name ?? '').trim().length >= 3 ? null : 'Enter the college name',
+  tpoEmail: typed(e.tpoEmail, check.email), tpoPhone: typed(e.tpoPhone, check.mobile),
+});
+const deptErrs = (e: any) => ({ code: /^\d{2}$/.test(String(e.code ?? '')) ? null : 'Two digits, like 01', name: String(e.name ?? '').trim().length >= 2 ? null : 'Enter the department name' });
+const staffErrs = (e: any) => ({
+  name: e.id ? null : check.name(e.name ?? ''), email: e.id ? null : check.email(e.email ?? ''),
+  password: !e.id || e.password ? (String(e.password ?? '').length >= 8 ? null : 'At least 8 characters') : null,
+  roles: e.roles?.length ? null : 'Choose at least one role',
+});
+const bad = (o: Record<string, string | null>) => Object.values(o).some(Boolean);
 import { useConsole } from '../ctx.tsx';
 
 export function Overview() {
@@ -209,25 +225,25 @@ export function Colleges() {
       <Card title="Departments" actions={<Button size="sm" variant="secondary" onClick={() => setDept({ code: '', name: '' })}>Add department</Button>} pad={false}>
         <DataTable rows={depts.data ?? []} rowKey={(r) => r.id} onRow={(r) => setDept({ ...r })} columns={[{ key: 'code', label: 'Code', render: (r) => <span className="font-mono">{r.code}</span> }, { key: 'name', label: 'Name' }]} />
       </Card>
-      <Dialog open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit college' : 'Add college'} footer={<Button busy={save.busy} onClick={() => save.run()}>Save</Button>}>
+      <Dialog open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit college' : 'Add college'} footer={<Button busy={save.busy} disabled={!edit || bad(collegeErrs(edit))} onClick={() => save.run()}>Save</Button>}>
         {edit && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Code" hint="Three characters; starts every Candidate ID.">{(id) => <Input id={id} maxLength={3} className="font-mono uppercase" value={edit.code} onChange={set('code')} />}</Field>
+            <Field label="Code" hint="Three characters; starts every Candidate ID." error={edit.code && collegeErrs(edit).code}>{(id) => <Input id={id} maxLength={3} className="font-mono uppercase" value={edit.code} onChange={set('code')} />}</Field>
             <Field label="Name">{(id) => <Input id={id} value={edit.name} onChange={set('name')} />}</Field>
             <Field label="City">{(id) => <Input id={id} value={edit.city ?? ''} onChange={set('city')} />}</Field>
             <Field label="State">{(id) => <Input id={id} value={edit.state ?? ''} onChange={set('state')} />}</Field>
             <Field label="Placement officer">{(id) => <Input id={id} value={edit.tpoName ?? ''} onChange={set('tpoName')} />}</Field>
-            <Field label="Officer email">{(id) => <Input id={id} value={edit.tpoEmail ?? ''} onChange={set('tpoEmail')} />}</Field>
-            <Field label="Officer phone">{(id) => <Input id={id} value={edit.tpoPhone ?? ''} onChange={set('tpoPhone')} />}</Field>
+            <Field label="Officer email" error={collegeErrs(edit).tpoEmail}>{(id) => <Input id={id} value={edit.tpoEmail ?? ''} onChange={set('tpoEmail')} />}</Field>
+            <Field label="Officer phone" error={collegeErrs(edit).tpoPhone}>{(id) => <Input id={id} value={edit.tpoPhone ?? ''} onChange={set('tpoPhone')} />}</Field>
             <div className="flex items-end"><Checkbox label="Active" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /></div>
             <div className="sm:col-span-2"><ErrorNote error={save.error} /></div>
           </div>
         )}
       </Dialog>
-      <Dialog open={!!dept} onClose={() => setDept(null)} title={dept?.id ? 'Edit department' : 'Add department'} footer={<Button busy={saveDept.busy} onClick={() => saveDept.run()}>Save</Button>}>
+      <Dialog open={!!dept} onClose={() => setDept(null)} title={dept?.id ? 'Edit department' : 'Add department'} footer={<Button busy={saveDept.busy} disabled={!dept || bad(deptErrs(dept))} onClick={() => saveDept.run()}>Save</Button>}>
         {dept && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Code" hint="Two digits">{(id) => <Input id={id} maxLength={2} value={dept.code} onChange={(e) => setDept({ ...dept, code: e.target.value })} />}</Field>
+            <Field label="Code" hint="Two digits" error={dept.code && deptErrs(dept).code}>{(id) => <Input id={id} inputMode="numeric" maxLength={2} value={dept.code} onChange={(e) => setDept({ ...dept, code: e.target.value.replace(/\D/g, '') })} />}</Field>
             <Field label="Name">{(id) => <Input id={id} value={dept.name} onChange={(e) => setDept({ ...dept, name: e.target.value })} />}</Field>
             <div className="sm:col-span-2"><ErrorNote error={saveDept.error} /></div>
           </div>
@@ -274,14 +290,14 @@ export function Staff() {
             { key: 'active', label: 'Status', render: (r) => <Tag tone={r.active ? 'green' : 'grey'}>{r.active ? 'Active' : 'Disabled'}</Tag> },
           ]} />
       </Card>
-      <Dialog open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? edit.name : 'Add staff'} footer={<Button busy={save.busy} disabled={!edit?.roles.length} onClick={() => save.run()}>Save</Button>}>
+      <Dialog open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? edit.name : 'Add staff'} footer={<Button busy={save.busy} disabled={!edit || bad(staffErrs(edit))} onClick={() => save.run()}>Save</Button>}>
         {edit && (
           <div className="flex flex-col gap-4">
             {!edit.id && <>
-              <Field label="Name">{(id) => <Input id={id} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}</Field>
-              <Field label="Email">{(id) => <Input id={id} type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />}</Field>
+              <Field label="Name" error={edit.name && staffErrs(edit).name}>{(id) => <Input id={id} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}</Field>
+              <Field label="Email" error={edit.email && staffErrs(edit).email}>{(id) => <Input id={id} type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />}</Field>
             </>}
-            <Field label={edit.id ? 'New password (optional)' : 'Password'} hint="At least 8 characters">{(id) => <Input id={id} type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />}</Field>
+            <Field label={edit.id ? 'New password (optional)' : 'Password'} hint="At least 8 characters" error={edit.password && staffErrs(edit).password}>{(id) => <Input id={id} type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />}</Field>
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-ink-soft">Roles</span>
               {Object.entries(ROLE_LABEL).map(([k, v]) => <Checkbox key={k} label={v} checked={edit.roles.includes(k)} onChange={(e) => setEdit({ ...edit, roles: e.target.checked ? [...edit.roles, k] : edit.roles.filter((x: string) => x !== k) })} />)}

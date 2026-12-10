@@ -154,6 +154,7 @@ h1, h2, h3 { letter-spacing: -0.01em; }
   font-family: 'Material Symbols Outlined';
   font-weight: normal; font-style: normal; font-size: 1.25em; line-height: 1;
   display: inline-block; white-space: nowrap; direction: ltr; user-select: none;
+  text-transform: none; letter-spacing: normal; /* an uppercase parent would break the ligature name */
   font-feature-settings: 'liga'; font-variation-settings: 'FILL' 0, 'wght' 400;
   -webkit-font-smoothing: antialiased;
 }
@@ -166,6 +167,8 @@ h1, h2, h3 { letter-spacing: -0.01em; }
   background-image: linear-gradient(100deg, var(--color-teal), var(--color-sky) 40%, var(--color-brand-600) 80%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+/* Transparent text over a clipped gradient selects as a solid bar; show it as normal selected text. */
+.text-brand-gradient::selection { color: #fff; -webkit-text-fill-color: #fff; background: var(--color-brand-600); }
 .skeleton {
   background: linear-gradient(90deg, var(--color-sunken) 25%, var(--color-line) 50%, var(--color-sunken) 75%);
   background-size: 200% 100%; animation: var(--animate-shimmer);
@@ -206,3 +209,18 @@ h1, h2, h3 { letter-spacing: -0.01em; }
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   background-image: var(--wm); background-repeat: repeat; opacity: 0.07;
 }
+
+/* Filter rows: two even columns on phones instead of ragged fixed widths; a wrapping row from sm up. */
+@media (max-width: 639px) {
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters > * { width: 100%; min-width: 0; }
+}
+
+/* The console is a dense working screen: on laptops (1024–1600 px wide) everything sized in rem is a little smaller,
+   so a 1366×768 screen shows the whole sidebar and more of each table. */
+@media (min-width: 1024px) and (max-width: 1600px) {
+  html.dense { font-size: 15px; }
+}
+
+/* While a dialog or drawer is open the page behind it doesn't scroll. */
+body:has([aria-modal="true"], [data-drawer]) { overflow: hidden; }

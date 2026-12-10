@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as KeyEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { downloadRows, type ApiError } from '../lib/api.ts';
 import type { Tone } from '../lib/format.ts';
 import { useTheme } from './theme.ts';
@@ -169,6 +169,27 @@ export const Notice = ({ tone = 'blue', children }: { tone?: Tone; children: Rea
   <div className={cx('animate-fade-in rounded-xl px-4 py-3 text-sm', TONE[tone])}>{children}</div>
 );
 
+/** Back and forward through the pages visited in this app, like the browser's own buttons. */
+export function HistoryNav({ className }: { className?: string }) {
+  // React Router keeps the position in history.state.idx; 0 means there is nothing to go back to.
+  const first = (window.history.state?.idx ?? 0) === 0;
+  return (
+    <div className={cx('flex items-center', className)}>
+      <IconButton icon="arrow_back" label="Previous page" disabled={first} onClick={() => window.history.back()} className="disabled:opacity-35" />
+      <IconButton icon="arrow_forward" label="Next page" onClick={() => window.history.forward()} />
+    </div>
+  );
+}
+
+/** Enter in a single-line field presses the last enabled button in `footer`, the dialog's main action. */
+function enterSubmits(e: KeyEvent, footer: HTMLElement | null) {
+  const t = e.target as HTMLElement;
+  if (e.key !== 'Enter' || e.shiftKey || t.tagName !== 'INPUT' || ['checkbox', 'radio', 'file', 'button', 'submit'].includes((t as HTMLInputElement).type)) return;
+  const buttons = [...(footer?.querySelectorAll('button') ?? [])].filter((b) => !b.disabled);
+  const main = buttons[buttons.length - 1];
+  if (main) { e.preventDefault(); main.click(); }
+}
+
 export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
@@ -176,16 +197,17 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
+  const foot = useRef<HTMLElement>(null);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-overlay p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div onKeyDown={(e) => enterSubmits(e, foot.current)} className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-overlay p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal className={cx('flex max-h-[92vh] w-full animate-slide-up flex-col rounded-t-3xl bg-surface shadow-elev-3 sm:animate-scale-in sm:rounded-3xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <header className="flex items-center justify-between px-6 pb-2 pt-5">
           <h2 className="text-lg font-semibold">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
         </header>
-        <div className="overflow-y-auto px-6 py-3">{children}</div>
-        {footer && <footer className="flex justify-end gap-2 px-6 pb-5 pt-3">{footer}</footer>}
+        <div className="overflow-y-auto overscroll-contain px-6 py-3">{children}</div>
+        {footer && <footer ref={foot} className="flex justify-end gap-2 px-6 pb-5 pt-3">{footer}</footer>}
       </div>
     </div>
   );
@@ -201,12 +223,12 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex animate-fade-in justify-end bg-overlay backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="flex h-full w-full max-w-2xl animate-slide-in-right flex-col bg-canvas shadow-elev-3 sm:rounded-l-3xl">
+      <aside data-drawer className="flex h-full w-full max-w-2xl animate-slide-in-right flex-col bg-canvas shadow-elev-3 sm:rounded-l-3xl">
         <header className="flex items-center justify-between border-b border-line bg-surface px-5 py-3 sm:rounded-tl-3xl">
           <h2 className="text-lg font-semibold">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} />
         </header>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
       </aside>
     </div>
   );
@@ -267,7 +289,7 @@ export function DataTable<R>({ rows, columns, rowKey, onRow, empty = 'Nothing he
               <tr key={k} onClick={onRow ? () => onRow(r) : undefined}
                 className={cx('border-b border-line transition-colors last:border-0', selected?.has(k) && 'bg-brand-50/60', onRow && 'cursor-pointer hover:bg-brand-50/50')}>
                 {onSelect && (
-                  <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-3 py-2.5 align-top" onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" aria-label="Select row" className="size-4 accent-brand-600" checked={selected!.has(k)}
                       onChange={() => { const s = new Set(selected); s.has(k) ? s.delete(k) : s.add(k); onSelect(s); }} />
                   </td>

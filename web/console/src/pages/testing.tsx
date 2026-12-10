@@ -40,7 +40,7 @@ export function Questions() {
           { key: 'have', label: 'Approved', render: (r) => <Tag tone={r.have >= r.target ? 'green' : r.have >= r.need ? 'amber' : 'red'}>{r.have}</Tag> },
         ]} />
       </Card>
-      <div className="flex flex-wrap gap-2">
+      <div className="filters flex flex-wrap gap-2">
         <Input aria-label="Search" placeholder="Search stems" className="w-56" value={f.q} onChange={set('q')} />
         <Select aria-label="Section" className="w-48" value={f.section} onChange={set('section')}><option value="">All sections</option>{Object.entries(SECTION_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         <Select aria-label="Type" className="w-32" value={f.type} onChange={set('type')}><option value="">All types</option><option value="single_correct">MCQ</option><option value="msq">MSQ</option><option value="numeric">NUM</option></Select>
@@ -346,7 +346,7 @@ export function Monitor() {
             <StatTile label="Assigned" value={d.counts.assigned} /><StatTile label="Not started" value={d.counts.notStarted} /><StatTile label="In progress" value={d.counts.inProgress} tone="blue" />
             <StatTile label="Submitted" value={d.counts.submitted} tone="green" /><StatTile label="Auto-submitted" value={d.counts.autoSubmitted} tone="red" /><StatTile label="Offline" value={d.counts.offline} tone="amber" />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(['all', 'not_started', 'in_progress', 'submitted', 'flagged'] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? 'primary' : 'secondary'} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'not_started' ? 'Not started' : f === 'in_progress' ? 'In progress' : f === 'submitted' ? 'Submitted' : 'Needs attention'}</Button>)}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

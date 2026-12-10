@@ -7,7 +7,7 @@ import { badRequest, conflict, need, notFound, parse, tx, uuid } from '../http.t
 import { audit, documentUrl, normaliseName, readDocument, saveDocument, setStage } from '../lib.ts';
 import { sign } from '../security.ts';
 import { config } from '../config.ts';
-import { academicSchema, drivePublic, eligibilityFor } from './public.ts';
+import { academicSchema, checkAggregate, drivePublic, eligibilityFor } from './public.ts';
 import { attemptPayload, fixOrder } from '../services/attempts.ts';
 import { admitCardPdf, offerPdf } from '../services/pdf.ts';
 import { bookSlot, cancelBooking, whereText } from '../services/interviews.ts';
@@ -89,6 +89,7 @@ r.get('/campus/me', self, async (req, res) => {
 r.patch('/campus/me', self, async (req, res) => {
   const body = parse(academicSchema.extend({ resume: z.any().optional(), photo: z.any().optional() }), req.body);
   if (body.track === 'technical' && !body.language) throw badRequest('language_required', 'Choose Python or Java');
+  checkAggregate(body);
   res.json(
     await tx(req, async (t) => {
       const reg = await myRegistration(t, req);

@@ -4,7 +4,8 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, u
 import '../../src/index.css';
 import { api, getToken, setSessionKey, setToken, useAction, useApi } from '../../src/lib/api.ts';
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
-import { Avatar, Button, cx, ErrorNote, Field, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { check } from '../../../shared/validate.ts';
 import { ConsoleCtx, useDriveId, type Drive, type Me } from './ctx.tsx';
 import { Audit, Colleges, Drives, Overview, Staff } from './pages/setup.tsx';
 import { Candidates } from './pages/candidates.tsx';
@@ -14,6 +15,7 @@ import { Decisions, InterviewSetup, MyInterviews, Offers } from './pages/intervi
 import { Reports } from './pages/reports.tsx';
 
 setSessionKey('console');
+document.documentElement.classList.add('dense');
 
 const NAV: { to: string; icon: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
   { to: 'overview', icon: 'dashboard', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
@@ -38,6 +40,8 @@ const NAV: { to: string; icon: string; label: string; perms: string[]; el: React
 function Login() {
   const nav = useNavigate();
   const [f, setF] = useState({ email: '', password: '' });
+  const [tried, setTried] = useState(false);
+  const errs = { email: check.email(f.email), password: check.password(f.password) };
   const login = useAction(async () => {
     const r = await api<{ accessToken: string }>('/auth/login', { body: f });
     setToken(r.accessToken);
@@ -67,12 +71,13 @@ function Login() {
           <div className="mb-8 lg:hidden"><Wordmark app="Campus" className="h-9" /></div>
           <h2 className="text-3xl font-semibold tracking-tight">Welcome back</h2>
           <p className="mt-1 text-sm text-muted">Sign in to the recruitment console.</p>
-          <form className="mt-8 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); login.run(); }}>
-            <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoFocus />}</Field>
-            <Field label="Password">{(id) => <Input id={id} type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
+          <form className="mt-8 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!errs.email && !errs.password) login.run(); }} noValidate>
+            <Field label="Email" error={tried ? errs.email : null}>{(id) => <Input id={id} type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoFocus />}</Field>
+            <Field label="Password" error={tried ? errs.password : null}>{(id) => <Input id={id} type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
             <ErrorNote error={login.error} />
             <Button type="submit" size="lg" busy={login.busy} icon="login" className="mt-2">Sign in</Button>
           </form>
+          <p className="mt-6 text-center text-sm text-muted">A candidate? <a href="/campus/sign-in" className="font-medium text-brand-700">Candidate sign-in</a></p>
           {import.meta.env.DEV && <p className="mt-6 rounded-xl bg-sunken px-3 py-2 text-center text-xs text-muted">Demo: admin@scored.test / Campus@2027</p>}
         </div>
       </div>
@@ -105,21 +110,20 @@ function Shell() {
   const current = items.find((n) => loc.pathname.startsWith(`/${n.to}`));
   const menu = (
     <>
-      <div className="flex items-center justify-between px-5 pb-4 pt-5">
-        <Wordmark on="dark" app="Campus" className="h-8" />
+      <div className="flex items-center justify-between px-5 pb-3 pt-4">
+        <div className="min-w-0">
+          <Wordmark on="dark" app="Campus" className="h-7" />
+          <div className="mt-1 truncate text-xs text-on-navy-soft">{me.data.tenant.name} · Recruitment console</div>
+        </div>
         <IconButton icon="close" label="Close menu" onClick={() => setNavOpen(false)} className="text-on-navy hover:bg-white/10 lg:hidden" />
       </div>
-      <div className="mx-4 mb-3 rounded-2xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
-        <div className="truncate text-sm font-semibold text-on-navy">{me.data.tenant.name}</div>
-        <div className="text-xs text-on-navy-soft">Recruitment console</div>
-      </div>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav className="flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
         {groups.map((g) => (
-          <div key={g} className="mb-3">
-            <div className="mb-1 px-3 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold/80">{g}</div>
+          <div key={g} className="mb-1.5">
+            <div className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold/80">{g}</div>
             {items.filter((n) => n.group === g).map((n) => (
               <NavLink key={n.to} to={`/${n.to}`} onClick={() => setNavOpen(false)}
-                className={({ isActive }) => cx('group flex items-center gap-3 rounded-full px-3 py-2 text-sm transition-all duration-200',
+                className={({ isActive }) => cx('group flex items-center gap-3 rounded-full px-3 py-1.5 text-sm transition-all duration-200',
                   isActive ? 'bg-white/15 font-semibold text-white shadow-[inset_3px_0_0_var(--color-accent)]' : 'text-on-navy-soft hover:bg-white/8 hover:text-white')}>
                 {({ isActive }) => <><Icon name={n.icon} fill={isActive} className="text-[20px] transition-transform duration-200 group-hover:scale-110" />{n.label}</>}
               </NavLink>
@@ -139,7 +143,7 @@ function Shell() {
   return (
     <ConsoleCtx.Provider value={{ me: me.data, can, drives: list, drive, setDriveId, reloadDrives: drives.reload }}>
       <div className="flex min-h-full">
-        <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col bg-navy-gradient lg:flex">{menu}</aside>
+        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-navy-gradient lg:flex">{menu}</aside>
         {navOpen && (
           <div className="fixed inset-0 z-50 flex animate-fade-in bg-overlay lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setNavOpen(false)}>
             <aside className="flex h-full w-72 animate-slide-in-left flex-col rounded-r-3xl bg-navy-gradient shadow-elev-3">{menu}</aside>
@@ -148,6 +152,7 @@ function Shell() {
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-canvas/80 px-3 py-2 backdrop-blur-xl sm:px-6">
             <IconButton icon="menu" label="Open menu" onClick={() => setNavOpen(true)} className="lg:hidden" />
+            <HistoryNav className="hidden sm:flex" />
             <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
               <span className="text-muted">Console</span><Icon name="chevron_right" className="text-muted" /><span className="truncate font-medium">{current?.label ?? 'Home'}</span>
             </div>

@@ -100,9 +100,16 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   if (err instanceof HttpError) return res.status(err.status).json({ error: { code: err.code, message: err.message, ...err.extra } });
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return res.status(400).json({ error: { code: 'validation_failed', message: `${first.path.join('.') || 'input'}: ${first.message}`, issues: err.issues } });
+    // Our own checks already speak to the person; zod's defaults need the field name for context.
+    const own = first.code === 'custom';
+    return res.status(400).json({ error: { code: 'validation_failed', message: own ? first.message : `${first.path.join('.') || 'input'}: ${first.message}`, field: first.path.join('.'), issues: err.issues } });
   }
-  if (err?.code === '23505') return res.status(409).json({ error: { code: 'duplicate', message: 'That already exists', detail: err.detail } });
+  if (err?.code === '23505') {
+    // Name what clashed, so nobody is left with a bare "already exists".
+    const what = /email/.test(err.constraint ?? '') ? 'That email is already in use' : /mobile/.test(err.constraint ?? '') ? 'That mobile number is already in use'
+      : /code|slug/.test(err.constraint ?? '') ? 'That code is already in use' : 'That already exists';
+    return res.status(409).json({ error: { code: 'duplicate', message: what, detail: err.detail } });
+  }
   if (err?.code === '23514' || err?.code === '23502' || err?.code === '22P02' || err?.code === '23503') {
     return res.status(400).json({ error: { code: 'invalid', message: String(err.message).replace(/^.*?: /, '') } });
   }

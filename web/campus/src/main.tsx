@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts';
-import { cx, ErrorNote, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { cx, ErrorNote, HistoryNav, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { DrivePage, Register, Registered, SignIn, Verify } from './pages/public.tsx';
 import { AdmitCard, Home, Interviews, Notifications, Offer, Profile, SystemCheck } from './pages/portal.tsx';
 import { PracticeList, PracticeReview, PracticeRun } from './pages/practice.tsx';
@@ -30,6 +30,7 @@ function Portal() {
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-5">
           <Link to="/home" className="mr-2 shrink-0"><Wordmark app="Campus" className="h-7" /></Link>
+          <HistoryNav className="mr-1" />
           <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {TABS.map((t) => (
               <NavLink key={t.to} to={t.to} className={({ isActive }) => cx('flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken')}>

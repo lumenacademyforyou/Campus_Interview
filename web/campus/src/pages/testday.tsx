@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError, getToken, setToken, useAction, useApi } from '../../../src/lib/api.ts';
 import { fmtDateTime, fmtTime } from '../../../src/lib/format.ts';
+import { check } from '../../../../shared/validate.ts';
 import { Button, Card, Checkbox, ErrorNote, Field, Input, Loading, Notice, ThemeToggle, Wordmark } from '../../../src/ui/kit.tsx';
 import { deviceId, enterFullscreen, screenSize } from '../test/proctorGuard.ts';
 import { TestScreen } from '../test/TestScreen.tsx';
@@ -21,6 +22,9 @@ const Frame = ({ children }: { children: React.ReactNode }) => (
 export function TestSignIn() {
   const nav = useNavigate();
   const [f, setF] = useState({ candidateId: '', dateOfBirth: '', sessionCode: '' });
+  const [tried, setTried] = useState(false);
+  const errs = { candidateId: check.candidateId(f.candidateId), dateOfBirth: check.dateOfBirth()(f.dateOfBirth), sessionCode: check.sessionCode(f.sessionCode) };
+  const show = (k: keyof typeof errs, typed: boolean) => (tried || typed ? errs[k] : null);
   const signIn = useAction(async () => {
     const r = await api<{ accessToken: string }>('/campus/test/sign-in', { body: { tenantSlug: 'scored', ...f }, key: KEY });
     setToken(r.accessToken, KEY);
@@ -32,12 +36,12 @@ export function TestSignIn() {
   return (
     <Frame>
       <Card title="Test-day sign-in">
-        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); signIn.run(); }}>
-          <Field label="Candidate ID" hint="9 characters, on your admit card. For example SRM010042.">{(id) => <Input id={id} value={f.candidateId} maxLength={9} autoComplete="off" className="font-mono uppercase" onChange={(e) => setF({ ...f, candidateId: e.target.value.toUpperCase() })} autoFocus />}</Field>
-          <Field label="Date of birth">{(id) => <Input id={id} type="date" value={f.dateOfBirth} onChange={(e) => setF({ ...f, dateOfBirth: e.target.value })} />}</Field>
-          <Field label="Session code" hint="The proctor reads it out at the start time.">{(id) => <Input id={id} value={f.sessionCode} maxLength={6} autoComplete="off" className="font-mono uppercase tracking-widest" onChange={(e) => setF({ ...f, sessionCode: e.target.value.toUpperCase() })} />}</Field>
+        <form className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (!Object.values(errs).some(Boolean)) signIn.run(); }}>
+          <Field label="Candidate ID" hint="9 characters, on your admit card. For example SRM010042." error={show('candidateId', f.candidateId.length === 9)}>{(id) => <Input id={id} value={f.candidateId} maxLength={9} autoComplete="off" className="font-mono uppercase" onChange={(e) => setF({ ...f, candidateId: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} autoFocus />}</Field>
+          <Field label="Date of birth" error={show('dateOfBirth', false)}>{(id) => <Input id={id} type="date" value={f.dateOfBirth} onChange={(e) => setF({ ...f, dateOfBirth: e.target.value })} />}</Field>
+          <Field label="Session code" hint="The proctor reads it out at the start time." error={show('sessionCode', f.sessionCode.length === 6)}>{(id) => <Input id={id} value={f.sessionCode} maxLength={6} autoComplete="off" className="font-mono uppercase tracking-widest" onChange={(e) => setF({ ...f, sessionCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} />}</Field>
           <ErrorNote error={msg} />
-          <Button type="submit" size="lg" busy={signIn.busy} disabled={!/^[A-Z0-9]{3}\d{6}$/.test(f.candidateId) || !f.dateOfBirth || f.sessionCode.length !== 6}>Sign in</Button>
+          <Button type="submit" size="lg" busy={signIn.busy}>Sign in</Button>
         </form>
       </Card>
     </Frame>

@@ -4,6 +4,7 @@ import { api, fileToUpload, openFile, useAction, useApi } from '../../../src/lib
 import { fmtDate, fmtDateTime, fmtTime, inr, STAGE_LABEL, STAGE_TONE, trackLabel } from '../../../src/lib/format.ts';
 import { Button, Card, cx, Dialog, Empty, ErrorNote, Field, Input, KV, Loading, Notice, PageHeader, Select, Tag, Textarea, useToast } from '../../../src/ui/kit.tsx';
 import { TIMELINE } from '../../../../shared/types.ts';
+import { check } from '../../../../shared/validate.ts';
 import { enterFullscreen } from '../test/proctorGuard.ts';
 
 const NEXT_LINK: Record<string, string> = { offer: '/offer', book_interview: '/interviews', interview: '/interviews', admit_card: '/admit-card', practice: '/practice', system_check: '/system-check' };
@@ -87,6 +88,13 @@ export function Profile() {
   const [edit, setEdit] = useState<any>(null);
   const [photo, setPhoto] = useState<File>();
   const [resume, setResume] = useState<File>();
+  const errs = edit && {
+    degree: check.required('Degree')(String(edit.degree ?? '')), passingYear: check.year(String(edit.passingYear ?? '')),
+    aggregateValue: check.aggregate(edit.aggregateScale)(String(edit.aggregateValue ?? '')), activeBacklogs: check.backlogs(String(edit.activeBacklogs ?? '')),
+    language: edit.track === 'technical' && !edit.language ? 'Choose a language' : null,
+    photo: photo && (!['image/jpeg', 'image/png'].includes(photo.type) ? 'Upload a JPG or PNG' : photo.size > 500 * 1024 ? 'The photo must be 500 KB or smaller' : null),
+    resume: resume && (resume.type !== 'application/pdf' ? 'Upload a PDF' : resume.size > 2 * 1024 * 1024 ? 'The resume must be 2 MB or smaller' : null),
+  } as Record<string, string | null | undefined>;
   const save = useAction(async () => {
     const body = { ...edit, passingYear: Number(edit.passingYear), aggregateValue: Number(edit.aggregateValue), activeBacklogs: Number(edit.activeBacklogs), language: edit.track === 'technical' ? edit.language : null,
       ...(photo ? { photo: await fileToUpload(photo) } : {}), ...(resume ? { resume: await fileToUpload(resume) } : {}) };
@@ -116,23 +124,23 @@ export function Profile() {
               ['Active backlogs', c.activeBacklogs], ['Track', trackLabel(reg.track, reg.language)], ['Resume', c.resumeUrl ? <a href={c.resumeUrl} target="_blank" rel="noreferrer" className="text-brand-700 underline">Open</a> : '—'],
             ]} />
           ) : d && (
-            <div className="grid flex-1 gap-4 sm:grid-cols-2">
+            <form noValidate className="grid flex-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!Object.values(errs).some(Boolean)) save.run(); }}>
               <Field label="College">{(id) => <Select id={id} value={edit.collegeId} onChange={set('collegeId')}>{d.colleges.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
               <Field label="Department">{(id) => <Select id={id} value={edit.departmentId} onChange={set('departmentId')}>{d.departments.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
-              <Field label="Degree">{(id) => <Input id={id} value={edit.degree} onChange={set('degree')} />}</Field>
-              <Field label="Year of passing">{(id) => <Input id={id} value={edit.passingYear} onChange={set('passingYear')} />}</Field>
-              <Field label="Aggregate">{(id) => <Input id={id} value={edit.aggregateValue} onChange={set('aggregateValue')} />}</Field>
+              <Field label="Degree" error={errs?.degree}>{(id) => <Input id={id} value={edit.degree} onChange={set('degree')} />}</Field>
+              <Field label="Year of passing" error={errs?.passingYear}>{(id) => <Input id={id} inputMode="numeric" maxLength={4} value={edit.passingYear} onChange={set('passingYear')} />}</Field>
+              <Field label="Aggregate" error={errs?.aggregateValue}>{(id) => <Input id={id} inputMode="decimal" maxLength={6} value={edit.aggregateValue} onChange={set('aggregateValue')} />}</Field>
               <Field label="Scale">{(id) => <Select id={id} value={edit.aggregateScale} onChange={set('aggregateScale')}><option value="percent">Percentage</option><option value="cgpa10">CGPA (out of 10)</option></Select>}</Field>
-              <Field label="Active backlogs">{(id) => <Input id={id} value={edit.activeBacklogs} onChange={set('activeBacklogs')} />}</Field>
+              <Field label="Active backlogs" error={errs?.activeBacklogs}>{(id) => <Input id={id} inputMode="numeric" maxLength={2} value={edit.activeBacklogs} onChange={set('activeBacklogs')} />}</Field>
               <Field label="Track">{(id) => <Select id={id} value={edit.track} onChange={set('track')}>{d.tracks.map((t: any) => <option key={t.track} value={t.track}>{t.track === 'technical' ? 'Technical' : 'Marketing'}</option>)}</Select>}</Field>
-              {edit.track === 'technical' && <Field label="Language">{(id) => <Select id={id} value={edit.language} onChange={set('language')}><option value="">Choose…</option><option value="python">Python</option><option value="java">Java</option></Select>}</Field>}
-              <Field label="New photo (optional)">{(id) => <Input id={id} type="file" accept="image/jpeg,image/png" className="pt-2" onChange={(e) => setPhoto(e.target.files?.[0])} />}</Field>
-              <Field label="New resume (optional)">{(id) => <Input id={id} type="file" accept="application/pdf" className="pt-2" onChange={(e) => setResume(e.target.files?.[0])} />}</Field>
+              {edit.track === 'technical' && <Field label="Language" error={errs?.language}>{(id) => <Select id={id} value={edit.language} onChange={set('language')}><option value="">Choose…</option><option value="python">Python</option><option value="java">Java</option></Select>}</Field>}
+              <Field label="New photo (optional)" error={errs?.photo}>{(id) => <Input id={id} type="file" accept="image/jpeg,image/png" className="pt-2" onChange={(e) => setPhoto(e.target.files?.[0])} />}</Field>
+              <Field label="New resume (optional)" error={errs?.resume}>{(id) => <Input id={id} type="file" accept="application/pdf" className="pt-2" onChange={(e) => setResume(e.target.files?.[0])} />}</Field>
               <div className="flex items-end gap-2 sm:col-span-2">
-                <Button busy={save.busy} onClick={() => save.run()}>Save</Button><Button variant="secondary" onClick={() => setEdit(null)}>Cancel</Button>
+                <Button type="submit" busy={save.busy} disabled={Object.values(errs).some(Boolean)}>Save</Button><Button type="button" variant="secondary" onClick={() => setEdit(null)}>Cancel</Button>
               </div>
               <div className="sm:col-span-2"><ErrorNote error={save.error} /></div>
-            </div>
+            </form>
           )}
         </div>
       </Card>
