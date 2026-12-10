@@ -1,6 +1,6 @@
-import { rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { asSystem, withTenant } from './db.ts';
+import { analyzeDb, asSystem, dbKind, dumpDb, withTenant } from './db.ts';
 import { config } from './config.ts';
 import { audit, setStage } from './lib.ts';
 import { dispatchQueued, fmtDate, fmtTime, notifyAddress, notifyCandidate } from './notify.ts';
@@ -78,7 +78,20 @@ export async function tpoDigests() {
          LEFT JOIN campus_candidates c ON c.college_id = col.id LEFT JOIN campus_registrations r ON r.candidate_id = c.id AND r.drive_id = d.id
          WHERE d.status NOT IN ('draft', 'closed') AND col.tpo_email IS NOT NULL GROUP BY d.id, d.name, col.id, col.name, col.tpo_email`,
       );
-      for (const x of rows) await notifyAddress(t, { email: x.tpo_email, template: 'tpo_digest', vars: x, dedupeKey: `tpo:${x.drive_id}:${x.college_id}:${day}` });
+      const depts = await t.q(
+        `SELECT r.drive_id, c.college_id, dep.name AS department,
+                count(*)::int AS registered,
+                count(*) FILTER (WHERE EXISTS (SELECT 1 FROM campus_stage_history h WHERE h.registration_id = r.id AND h.to_stage = 'eligible'))::int AS eligible,
+                count(*) FILTER (WHERE EXISTS (SELECT 1 FROM campus_stage_history h WHERE h.registration_id = r.id AND h.to_stage = 'tested'))::int AS tested,
+                count(*) FILTER (WHERE EXISTS (SELECT 1 FROM campus_stage_history h WHERE h.registration_id = r.id AND h.to_stage = 'shortlisted'))::int AS shortlisted,
+                count(*) FILTER (WHERE EXISTS (SELECT 1 FROM campus_stage_history h WHERE h.registration_id = r.id AND h.to_stage = 'selected'))::int AS selected
+         FROM campus_registrations r JOIN campus_candidates c ON c.id = r.candidate_id JOIN campus_departments dep ON dep.id = c.department_id
+         GROUP BY r.drive_id, c.college_id, dep.name ORDER BY dep.name`,
+      );
+      for (const x of rows) {
+        const departments = depts.filter((d: any) => d.drive_id === x.drive_id && d.college_id === x.college_id).map(({ drive_id, college_id, ...d }: any) => d);
+        await notifyAddress(t, { email: x.tpo_email, template: 'tpo_digest', vars: { ...x, day, departments }, dedupeKey: `tpo:${x.drive_id}:${x.college_id}:${day}` });
+      }
     });
   }
 }
@@ -120,28 +133,67 @@ export async function applyRetention() {
   return n;
 }
 
+/** One-time codes are only worth keeping for the rate limit's window; a day is plenty. */
+export async function purgeOtpCodes() {
+  const rows = await asSystem((t) => t.q(`DELETE FROM otp_codes WHERE expires_at < now() - interval '1 day' RETURNING id`));
+  return rows.length;
+}
+
+/**
+ * The embedded database is a directory on this machine, so this machine has to back it up: a gzipped copy each night,
+ * the last BACKUP_DAYS kept. A hosted Postgres (DATABASE_URL) is backed up by its provider instead.
+ */
+export async function backupDatabase(now = new Date()) {
+  if (dbKind() !== 'pglite' || config.backupDays <= 0) return null;
+  const blob = await dumpDb();
+  if (!blob) return null;
+  mkdirSync(config.backupDir, { recursive: true });
+  const file = join(config.backupDir, `campus-${now.toISOString().slice(0, 10)}.tar.gz`);
+  writeFileSync(file, Buffer.from(await blob.arrayBuffer()));
+  const keep = now.getTime() - config.backupDays * 24 * 60 * 60_000;
+  for (const f of readdirSync(config.backupDir)) {
+    const day = /^campus-(\d{4}-\d{2}-\d{2})\.tar\.gz$/.exec(f)?.[1];
+    if (day && Date.parse(day) < keep) rmSync(join(config.backupDir, f));
+  }
+  return file;
+}
+
+const timers: NodeJS.Timeout[] = [];
+let inFlight = 0;
+
 function every(ms: number, name: string, fn: () => Promise<unknown>) {
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
+    inFlight++;
     try {
       await fn();
     } catch (e) {
       console.error(`[job ${name}]`, e);
     } finally {
       running = false;
+      inFlight--;
     }
   };
-  setInterval(tick, ms).unref();
-  setTimeout(tick, 2000).unref();
+  timers.push(setInterval(tick, ms).unref(), setTimeout(tick, 2000).unref());
+}
+
+/** Stops scheduling and waits (up to `waitMs`) for the jobs already running, so shutdown doesn't cut a submit in half. */
+export async function stopJobs(waitMs = 10_000) {
+  for (const t of timers.splice(0)) clearTimeout(t);
+  const until = Date.now() + waitMs;
+  while (inFlight > 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
 }
 
 export function startJobs() {
   every(60_000, 'auto-submit', autoSubmitOverdue);
-  every(5_000, 'notifications', dispatchQueued);
+  every(5_000, 'notifications', () => dispatchQueued());
   every(10 * 60_000, 'reminders', sendReminders);
   every(60 * 60_000, 'offer-expiry', expireOffers);
   every(6 * 60 * 60_000, 'tpo-digest', tpoDigests);
   every(24 * 60 * 60_000, 'retention', applyRetention);
+  every(60 * 60_000, 'otp-purge', purgeOtpCodes);
+  every(10 * 60_000, 'analyze', () => analyzeDb());
+  every(24 * 60 * 60_000, 'backup', backupDatabase);
 }

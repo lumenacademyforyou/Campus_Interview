@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { api, downloadCsv, useAction, useApi } from '../../../src/lib/api.ts';
+import { api, useAction, useApi } from '../../../src/lib/api.ts';
 import { fmtDate, fmtDateTime, REASON_LABEL, STAGE_LABEL, STAGE_TONE, trackLabel } from '../../../src/lib/format.ts';
-import { Button, Card, DataTable, Dialog, Drawer, ErrorNote, Field, Input, KV, Loading, Notice, PageHeader, Select, Tabs, Tag, Textarea, useToast } from '../../../src/ui/kit.tsx';
+import { Button, Card, DataTable, Dialog, Drawer, ErrorNote, Field, Input, KV, Loading, Notice, PageHeader, Select, Tabs, Tag, Textarea, useToast, ExportButtons } from '../../../src/ui/kit.tsx';
 import { useConsole } from '../ctx.tsx';
 
 type Bulk = 'eligible' | 'ineligible' | 'assign_session' | 'message' | 'clear_violations';
@@ -34,7 +34,7 @@ export function Candidates() {
   const manage = can('campus-candidate:manage');
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Candidates" sub={`${list.data?.length ?? 0} shown`} actions={<Button variant="secondary" onClick={() => downloadCsv(`${drive.slug}-candidates`, (list.data ?? []).map((r) => ({ candidate_id: r.candidate_code, name: r.full_name, email: r.email, mobile: r.mobile, college: r.college, department: r.department, degree: r.degree, passing_year: r.passing_year, aggregate: r.aggregate_value, scale: r.aggregate_scale, track: r.track, language: r.language, stage: r.stage, session: r.session_name })))}>Export CSV</Button>} />
+      <PageHeader title="Candidates" sub={`${list.data?.length ?? 0} shown`} actions={<ExportButtons name={`${drive.slug}-candidates`} rows={() => (list.data ?? []).map((r) => ({ candidate_id: r.candidate_code, name: r.full_name, email: r.email, mobile: r.mobile, college: r.college, department: r.department, degree: r.degree, passing_year: r.passing_year, aggregate: r.aggregate_value, scale: r.aggregate_scale, track: r.track, language: r.language, stage: r.stage, session: r.session_name }))} />} />
       <div className="flex flex-wrap gap-2">
         <Input aria-label="Search" placeholder="Name, ID or email" className="w-56" value={f.q} onChange={set('q')} />
         {colleges.data && <Select aria-label="College" className="w-48" value={f.college} onChange={set('college')}><option value="">All colleges</option>{colleges.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}

@@ -2,10 +2,10 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { withTenant, type Tx } from '../db.ts';
 import { HttpError, badRequest, conflict, notFound, parse, tenantById, tenantBySlug, uuid } from '../http.ts';
-import { checkPassword, otpCode, sha256, sign, verify } from '../security.ts';
+import { checkPassword, hashPassword, otpCode, randomToken, sha256, sign, verify } from '../security.ts';
 import { config } from '../config.ts';
 import { audit, documentUrl, nextSerial, readDocument, saveDocument, setStage, subscribe } from '../lib.ts';
-import { notifyCandidate } from '../notify.ts';
+import { dispatchQueued, notifyCandidate, queueOtp } from '../notify.ts';
 import { checkEligibility, CGPA_RULE, type EligibilityRules } from '../../../shared/eligibility.ts';
 import { patternByCode } from '../../../shared/patterns.ts';
 import { patternCodeFor } from '../../../shared/types.ts';
@@ -15,12 +15,21 @@ export const r = Router();
 
 // ---------- rate limiting (in memory, per process) ----------
 const hits = new Map<string, number[]>();
-export function limit(key: string, max: number, windowMs: number) {
+// Keys are per mobile, email and IP, so the map would grow for ever: drop the ones with nothing left in their window.
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, list] of hits) if (!list.some((x) => now - x < 60 * 60_000)) hits.delete(k);
+}, 10 * 60_000).unref();
+export function limit(key: string, max: number, windowMs: number, count = true) {
   const now = Date.now();
   const list = (hits.get(key) ?? []).filter((x) => now - x < windowMs);
   if (list.length >= max) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a few minutes and try again.');
-  list.push(now);
+  if (count) list.push(now);
   hits.set(key, list);
+}
+/** Counts one against `key` without checking it: for limits on failures only. */
+export function strike(key: string) {
+  hits.set(key, [...(hits.get(key) ?? []), Date.now()]);
 }
 
 const tenantOf = (req: Request) => tenantBySlug(String(req.query.tenant ?? req.body?.tenantSlug ?? config.defaultTenant));
@@ -31,6 +40,7 @@ async function createOtp(t: Tx, mobile: string, purpose: string) {
   const code = otpCode();
   await t.q(`INSERT INTO otp_codes (mobile, purpose, code_hash, expires_at) VALUES ($1, $2, $3, now() + interval '10 minutes')`, [mobile, purpose, sha256(`${mobile}:${code}`)]);
   if (config.devOtp) console.log(`[otp] ${purpose} ${mobile}: ${code}`);
+  await queueOtp(t, mobile, code);
   return code;
 }
 async function checkOtp(t: Tx, mobile: string, purpose: string, code: string) {
@@ -97,11 +107,12 @@ r.post('/public/campus/registrations/otp', async (req, res) => {
   const tenant = tenantOf(req);
   featureOn(tenant.id);
   limit(`otp:m:${body.mobile}`, 5, 15 * 60_000);
-  limit(`otp:ip:${req.ip}`, 30, 15 * 60_000);
+  limit(`otp:ip:${req.ip}`, 150, 15 * 60_000);
   const code = await withTenant(tenant.id, async (t) => {
     await loadPublishedDrive(t, body.driveSlug);
     return createOtp(t, body.mobile, 'campus_registration');
   });
+  void dispatchQueued(20).catch(() => {});
   res.json({ sent: true, ...(config.devOtp ? { devCode: code } : {}) });
 });
 
@@ -149,7 +160,7 @@ r.post('/public/campus/registrations', async (req, res) => {
   const body = parse(registrationSchema, req.body);
   const tenant = tenantOf(req);
   featureOn(tenant.id);
-  limit(`reg:ip:${req.ip}`, 20, 15 * 60_000);
+  limit(`reg:ip:${req.ip}`, 150, 15 * 60_000);
   const otp = verify<{ k: string; tid: string; mobile: string }>(body.otpToken);
   if (!otp || otp.k !== 'otp' || otp.tid !== tenant.id || otp.mobile !== body.mobile) throw badRequest('otp_required', 'Verify your mobile number again');
   if (body.track === 'technical' && !body.language) throw badRequest('language_required', 'Choose Python or Java');
@@ -253,12 +264,15 @@ r.get('/files/:token', async (req, res) => {
 });
 
 // ---------- sign-in ----------
+const DUMMY_HASH = hashPassword(randomToken());
 r.post('/auth/login', async (req, res) => {
   const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string().min(1) }), req.body);
   const tenant = tenantOf(req);
   limit(`login:${body.email}`, 10, 15 * 60_000);
+  limit(`login:ip:${req.ip}`, 50, 15 * 60_000);
   const user = await withTenant(tenant.id, (t) => t.one('SELECT id, name, password_hash, roles, active FROM users WHERE lower(email) = $1', [body.email]));
-  if (!user?.active || !checkPassword(body.password, user.password_hash) || !user.roles.some((x: string) => APP_ACCEPTS.console.includes(x))) {
+  // Hash even for an unknown email, so the answer takes as long whether or not the account exists.
+  if (!user?.active || !checkPassword(body.password, user?.password_hash ?? DUMMY_HASH) || !user.roles.some((x: string) => APP_ACCEPTS.console.includes(x))) {
     throw new HttpError(401, 'invalid_credentials', 'Email or password is wrong');
   }
   await withTenant(tenant.id, (t) => audit(t, user.id, 'auth.login', 'user', user.id));
@@ -269,11 +283,12 @@ r.post('/auth/otp/request', async (req, res) => {
   const body = parse(z.object({ mobile: mobileSchema }), req.body);
   const tenant = tenantOf(req);
   limit(`otp:m:${body.mobile}`, 5, 15 * 60_000);
-  limit(`otp:ip:${req.ip}`, 30, 15 * 60_000);
+  limit(`otp:ip:${req.ip}`, 150, 15 * 60_000);
   const code = await withTenant(tenant.id, async (t) => {
     const u = await t.one(`SELECT id FROM users WHERE mobile = $1 AND 'candidate' = ANY(roles) AND active`, [body.mobile]);
     return u ? createOtp(t, body.mobile, 'portal_signin') : null;
   });
+  if (code) void dispatchQueued(20).catch(() => {});
   // Same answer whether or not the number is registered.
   res.json({ sent: true, ...(config.devOtp && code ? { devCode: code } : {}) });
 });

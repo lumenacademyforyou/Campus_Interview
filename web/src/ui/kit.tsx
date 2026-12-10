@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import type { ApiError } from '../lib/api.ts';
+import { downloadRows, type ApiError } from '../lib/api.ts';
 import type { Tone } from '../lib/format.ts';
 import { useTheme } from './theme.ts';
 
@@ -58,6 +58,16 @@ const VARIANT: Record<Variant, string> = {
   ghost: 'text-brand-700 hover:bg-brand-50 disabled:text-faint',
   danger: 'bg-status-red text-surface hover:opacity-90 disabled:bg-sunken disabled:text-faint',
 };
+/** Excel first (what placement offices open), CSV beside it for other tools. */
+export function ExportButtons({ name, rows, label = 'Export', disabled }: { name: string; rows: () => Record<string, unknown>[]; label?: string; disabled?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Button variant="secondary" icon="download" disabled={disabled} onClick={() => downloadRows(name, rows(), 'xlsx')}>{label}</Button>
+      <Button variant="ghost" size="sm" disabled={disabled} title="Download as CSV" onClick={() => downloadRows(name, rows(), 'csv')}>CSV</Button>
+    </span>
+  );
+}
+
 export function Button({ variant = 'primary', size = 'md', busy, icon, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; busy?: boolean; icon?: string }) {
   return (
     <button

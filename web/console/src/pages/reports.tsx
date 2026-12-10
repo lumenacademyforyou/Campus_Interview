@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { downloadCsv, useApi } from '../../../src/lib/api.ts';
+import { useApi } from '../../../src/lib/api.ts';
 import { REASON_LABEL, SECTION_SHORT, STAGE_LABEL, TYPE_SHORT } from '../../../src/lib/format.ts';
-import { Button, Card, DataTable, ErrorNote, Loading, Notice, PageHeader, Select, StatTile, Tabs, Tag } from '../../../src/ui/kit.tsx';
+import { Button, Card, DataTable, ErrorNote, Loading, Notice, PageHeader, Select, StatTile, Tabs, Tag, ExportButtons } from '../../../src/ui/kit.tsx';
 import { Bars, histData, useConsole } from '../ctx.tsx';
 
 type R = 'funnel' | 'college' | 'distributions' | 'questions' | 'proctoring' | 'calibration' | 'time_to_offer';
@@ -24,7 +24,7 @@ export function Reports() {
       <PageHeader title="Reports" actions={<>
         <Select aria-label="Track" className="w-40" value={track} onChange={(e) => setTrack(e.target.value)}><option value="">{report === 'distributions' ? 'Technical' : 'Both tracks'}</option>{report !== 'distributions' && <option value="technical">Technical</option>}<option value="marketing">Marketing</option></Select>
         <Select aria-label="College" className="w-56" value={college} onChange={(e) => setCollege(e.target.value)}><option value="">All colleges</option>{colleges.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
-        <Button variant="secondary" disabled={!rows?.length} onClick={() => downloadCsv(`${drive.slug}-${report}`, rows!)}>Export CSV</Button>
+        <ExportButtons name={`${drive.slug}-${report}`} rows={() => rows!} disabled={!rows?.length} />
       </>} />
       <Tabs tabs={tabs} value={report} onChange={setReport} />
       {report === 'questions' && <Notice tone="amber">Question analysis shows keys and is recorded in the audit log.</Notice>}

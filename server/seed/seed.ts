@@ -206,6 +206,33 @@ export async function seedDemo() {
   });
 }
 
+/**
+ * Load testing only: `n` more candidates seated in today's demo session, as if a whole lab had been scheduled. Returns
+ * what each needs to sign in.
+ */
+export async function addLoadCandidates(tenantId: string, n: number) {
+  const resume = await pdfOf('Load Candidate');
+  return withTenant(tenantId, async (t) => {
+    const drive = await t.one(`SELECT id FROM campus_drives WHERE slug = 'campus-2027'`);
+    const live = await t.one(`SELECT id FROM campus_sessions WHERE drive_id = $1 AND status <> 'closed' AND window_end > now() ORDER BY window_start LIMIT 1`, [drive.id]);
+    await t.q('UPDATE campus_sessions SET capacity = greatest(coalesce(capacity, 0), $2) WHERE id = $1', [live.id, n + 50]);
+    const colleges = await t.q('SELECT id, code FROM campus_colleges ORDER BY code');
+    const depts = Object.fromEntries((await t.q('SELECT id, code FROM campus_departments')).map((d: any) => [d.code, d]));
+    let serial = (await t.one('SELECT coalesce(max(serial), 0)::int AS n FROM campus_session_candidates WHERE session_id = $1', [live.id])).n;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const track: Track = i % 3 === 2 ? 'marketing' : 'technical';
+      const language: Language | null = track === 'technical' ? (i % 2 ? 'java' : 'python') : null;
+      const dept = track === 'technical' ? depts[['01', '02', '03'][i % 3]] : depts[['11', '12', '13'][i % 3]];
+      const degree = track === 'technical' ? 'B.Tech' : ({ '11': 'MBA', '12': 'BBA', '13': 'B.Com' } as Record<string, string>)[dept.code];
+      const c = await createCandidate(t, { name: `Load Candidate ${i + 1}`, i: 1000 + i, college: colleges[i % colleges.length], dept, track, language, degree, driveId: drive.id, stage: 'scheduled', resume });
+      await assignCard(t, c.registrationId, live.id, ++serial);
+      out.push({ candidateId: c.code, dob: c.dob });
+    }
+    return out;
+  });
+}
+
 export function printDemo(out: Awaited<ReturnType<typeof seedDemo>>) {
   if (!out) return;
   console.log('\nDemo data created.');

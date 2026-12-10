@@ -2,9 +2,13 @@ import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { fmtDate, fmtTime } from '../notify.ts';
 
-const INK = '#1f2937';
-const MUTED = '#6b7280';
-const BRAND = '#4338ca';
+// The Scored palette (web/src/index.css).
+const INK = '#14213d';
+const MUTED = '#5b6b84';
+const BRAND = '#1554c9';
+const NAVY = '#0f2e5c';
+const ACCENT = '#f9a91b';
+const LINE = '#dbe3ef';
 
 function render(build: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -85,5 +89,58 @@ export function offerPdf(s: OfferSnapshot, logo?: Buffer | null, signature?: Buf
     if (signature) try { doc.image(signature, { fit: [140, 50] }); } catch { /* skip bad signature */ }
     doc.text(s.signatoryName);
     if (s.signatoryTitle) doc.fillColor(MUTED).fontSize(10).text(s.signatoryTitle);
+  });
+}
+
+export interface DigestVars {
+  drive: string; college: string; day?: string; registered: number; eligible: number; tested: number; shortlisted: number; selected: number;
+  departments?: { department: string; registered: number; eligible: number; tested: number; shortlisted: number; selected: number }[];
+}
+
+/** The TPO's daily digest: the college's funnel for one drive, then the same by department. */
+export function tpoDigestPdf(v: DigestVars) {
+  return render((doc) => {
+    const W = doc.page.width;
+    doc.rect(0, 0, W, 96).fill(NAVY);
+    doc.rect(0, 96, W, 4).fill(ACCENT);
+    doc.fillColor('#ffffff').fontSize(20).text('Scored Campus', 48, 30).fontSize(11).fillColor('#c9d6ee').text(`Daily placement digest${v.day ? ` · ${fmtDate(v.day)}` : ''}`, 48, 58);
+    doc.fillColor(INK).fontSize(16).text(v.college, 48, 124).fillColor(MUTED).fontSize(11).text(v.drive).moveDown(1.2);
+
+    const stages: [string, number][] = [['Registered', v.registered], ['Eligible', v.eligible], ['Tested', v.tested], ['Shortlisted', v.shortlisted], ['Selected', v.selected]];
+    const max = Math.max(1, v.registered);
+    const barX = 160, barW = W - 48 - barX - 90;
+    let y = doc.y;
+    doc.fillColor(INK).fontSize(12).text('Funnel', 48, y);
+    y += 24;
+    for (const [label, n] of stages) {
+      doc.fillColor(INK).fontSize(10.5).text(label, 48, y + 3, { width: 100 });
+      doc.roundedRect(barX, y, barW, 18, 4).fill('#eef3fb');
+      if (n > 0) doc.roundedRect(barX, y, Math.max(6, (barW * n) / max), 18, 4).fill(label === 'Selected' ? ACCENT : BRAND);
+      const pct = v.registered ? ` (${Math.round((100 * n) / v.registered)}%)` : '';
+      doc.fillColor(INK).fontSize(10.5).text(`${n}${label === 'Registered' ? '' : pct}`, barX + barW + 10, y + 3, { width: 80 });
+      y += 28;
+    }
+
+    const depts = (v.departments ?? []).filter((d) => d.registered > 0);
+    if (depts.length) {
+      y += 16;
+      doc.fillColor(INK).fontSize(12).text('By department', 48, y);
+      y += 22;
+      const cols = [['Department', 175], ['Registered', 66], ['Eligible', 56], ['Tested', 52], ['Shortlisted', 72], ['Selected', 58]] as const;
+      const row = (cells: (string | number)[], bold = false) => {
+        if (y > doc.page.height - 80) { doc.addPage(); y = 48; }
+        let x = 48;
+        cells.forEach((c, i) => {
+          doc.fillColor(bold ? MUTED : INK).fontSize(bold ? 8.5 : 10).text(String(c), x, y, { width: cols[i][1] - 6, align: i ? 'right' : 'left', lineBreak: false, ellipsis: true });
+          x += cols[i][1];
+        });
+        y += bold ? 16 : 20;
+        doc.moveTo(48, y - 5).lineTo(W - 48, y - 5).lineWidth(0.5).strokeColor(LINE).stroke();
+      };
+      row(cols.map((c) => c[0]), true);
+      for (const d of depts) row([d.department, d.registered, d.eligible, d.tested, d.shortlisted, d.selected]);
+    }
+
+    doc.fillColor(MUTED).fontSize(8).text('Counts are candidates who have reached each stage, as of when this digest was made. Sent by Scored Campus; reply to the placement team with questions.', 48, doc.page.height - 96, { width: W - 96, lineBreak: true });
   });
 }

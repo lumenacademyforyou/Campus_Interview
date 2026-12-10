@@ -112,16 +112,31 @@ export const fileToUpload = (file: File) =>
     r.readAsDataURL(file);
   });
 
-export function downloadCsv(name: string, rows: Record<string, unknown>[]) {
+/** CSV and XLSX exports of the console's tables. */
+export function downloadRows(name: string, rows: Record<string, unknown>[], format: 'csv' | 'xlsx' = 'xlsx') {
   if (!rows.length) return;
+  const base = name.replace(/\.(csv|xlsx)$/, '');
+  if (format === 'xlsx') {
+    void import('../../../shared/xlsx.ts').then(({ toXlsx }) =>
+      save(new Blob([toXlsx(rows, base) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${base}.xlsx`));
+    return;
+  }
   const cols = Object.keys(rows[0]);
   const cell = (v: unknown) => {
-    const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    let s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    // A candidate's name or answer that starts with = + - @ would run as a formula when the CSV is opened in Excel.
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const blob = new Blob([[cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n')], { type: 'text/csv' });
+  // The byte-order mark makes Excel read the file as UTF-8, so Tamil and Hindi names survive.
+  save(new Blob(['\ufeff' + [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
+}
+export const downloadCsv = (name: string, rows: Record<string, unknown>[]) => downloadRows(name, rows, 'csv');
+
+function save(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = name.endsWith('.csv') ? name : `${name}.csv`;
+  a.download = filename;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

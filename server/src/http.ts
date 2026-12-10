@@ -96,7 +96,7 @@ export function page(req: Request) {
   return { limit, offset };
 }
 
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(err: any, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: { code: err.code, message: err.message, ...err.extra } });
   if (err instanceof ZodError) {
     const first = err.issues[0];
@@ -107,6 +107,8 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     return res.status(400).json({ error: { code: 'invalid', message: String(err.message).replace(/^.*?: /, '') } });
   }
   if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: 'The upload is too large' } });
-  console.error(err);
-  res.status(500).json({ error: { code: 'internal', message: 'Something went wrong' } });
+  // A cancelled statement (statement_timeout) or a lost connection is the server's fault, and worth a retry.
+  if (err?.code === '57014') return res.status(503).json({ error: { code: 'busy', message: 'The server is busy. Try again in a moment.', requestId: (req as any).id } });
+  console.error(`[error] ${(req as any).id ?? ''} ${req.method} ${req.path}`, err);
+  res.status(500).json({ error: { code: 'internal', message: 'Something went wrong', requestId: (req as any).id } });
 }

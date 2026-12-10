@@ -1,10 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app.ts';
-import { asSystem, closeDb, withTenant } from '../src/db.ts';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { asSystem, closeDb, dbKind, withTenant } from '../src/db.ts';
+import { config } from '../src/config.ts';
+import { dispatchQueued, MAX_SEND_ATTEMPTS, PermanentSendError, setTransport, transports, type OutMessage } from '../src/notify.ts';
 import { loadTenants } from '../src/http.ts';
 import { seedDemo, DEMO } from '../seed/seed.ts';
-import { autoSubmitOverdue } from '../src/jobs.ts';
+import { autoSubmitOverdue, backupDatabase, purgeOtpCodes, tpoDigests } from '../src/jobs.ts';
 import { generatePaper } from '../src/services/papers.ts';
 
 let server: Server;
@@ -223,5 +229,155 @@ describe('registration', () => {
     expect(r.body.candidateId).toMatch(/^SRM02\d{4}$/);
     expect(r.body.eligible).toBe(true);
     expect((await call('POST', '/public/campus/registrations', { ...body })).body.error.code).toBe('already_registered');
+  });
+});
+
+describe('go-live: probes and headers', () => {
+  it('health answers without the database; ready checks the database and RLS', async () => {
+    const h = await fetch(`${base}/api/health`);
+    expect(h.status).toBe(200);
+    expect(await h.json()).toEqual({ ok: true });
+    const r = await call('GET', '/ready');
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+  });
+  it('every response carries the security headers and a request id', async () => {
+    const res = await fetch(`${base}/api/health`, { headers: { 'X-Request-Id': 'trace-12345678' } });
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('permissions-policy')).toMatch(/camera=\(\)/);
+    expect(res.headers.get('x-request-id')).toBe('trace-12345678');
+    const bad = await fetch(`${base}/api/health`, { headers: { 'X-Request-Id': 'bad id <script>' } });
+    expect(bad.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+  });
+  it('an unknown email and a wrong password get the same answer', async () => {
+    const a = await call('POST', '/auth/login', { email: 'nobody@nowhere.test', password: 'whatever-123' });
+    const b = await call('POST', '/auth/login', { email: DEMO.staff[0].email, password: 'wrong-password-1' });
+    expect(a.status).toBe(b.status);
+    expect(a.body.error.code).toBe(b.body.error.code);
+  });
+});
+
+describe('go-live: messages', () => {
+  it('a sign-in code goes out by SMS and is scrubbed from the database once sent', async () => {
+    const sent: OutMessage[] = [];
+    const before = transports.sms;
+    setTransport('sms', async (m) => { sent.push(m); return 'ref-1'; });
+    try {
+      const otp = await call('POST', '/public/campus/registrations/otp', { driveSlug: 'campus-2027', mobile: '9000000077' });
+      expect(otp.status).toBeLessThan(300);
+      await dispatchQueued();
+      await dispatchQueued();
+      const m = sent.find((x) => x.to === '9000000077');
+      expect(m?.template).toBe('otp');
+      expect(m?.body).toContain(otp.body.devCode);
+      expect(m?.vars).toEqual({ otp: otp.body.devCode });
+      const row = await asSystem((t) => t.one(`SELECT status, body, vars, provider_ref FROM notifications WHERE to_addr = '9000000077' AND template = 'otp'`));
+      expect(row.status).toBe('sent');
+      expect(row.provider_ref).toBe('ref-1');
+      expect(row.vars).toBeNull();
+      expect(row.body).not.toContain(otp.body.devCode);
+    } finally {
+      setTransport('sms', before);
+    }
+  });
+
+  it('a failed send is retried with backoff, then marked failed; a permanent error is not retried', async () => {
+    await dispatchQueued();
+    const before = transports.whatsapp;
+    const insert = (to: string) => asSystem((t) => t.one(
+      `INSERT INTO notifications (tenant_id, channel, template, to_addr, body) VALUES ($1, 'whatsapp', 'test', $2, 'hello') RETURNING id`, [demo.tenantId, to]));
+    const row = (id: string) => asSystem((t) => t.one(`SELECT status, attempts, last_error, next_attempt_at > now() + interval '50 seconds' AS later FROM notifications WHERE id = $1`, [id]));
+    try {
+      setTransport('whatsapp', async (m) => { if (m.to === 'flaky') throw new Error('provider down'); throw new PermanentSendError('number not on WhatsApp'); });
+      const flaky = (await insert('flaky')).id;
+      const dead = (await insert('dead')).id;
+      await dispatchQueued();
+      expect(await row(flaky)).toMatchObject({ status: 'queued', attempts: 1, last_error: 'provider down', later: true });
+      expect(await row(dead)).toMatchObject({ status: 'failed', attempts: 1, last_error: 'number not on WhatsApp' });
+      // Not due yet: nothing happens.
+      await dispatchQueued();
+      expect((await row(flaky)).attempts).toBe(1);
+      // The last allowed attempt fails for good.
+      await asSystem((t) => t.q(`UPDATE notifications SET attempts = $2, next_attempt_at = now() WHERE id = $1`, [flaky, MAX_SEND_ATTEMPTS - 1]));
+      await dispatchQueued();
+      expect(await row(flaky)).toMatchObject({ status: 'failed', attempts: MAX_SEND_ATTEMPTS });
+      // A message for a channel with no provider is skipped, not retried for ever.
+      setTransport('whatsapp', undefined);
+      const none = (await insert('none')).id;
+      await dispatchQueued();
+      expect((await row(none)).status).toBe('skipped');
+    } finally {
+      setTransport('whatsapp', before);
+    }
+  });
+});
+
+describe('go-live: TPO digest', () => {
+  it('goes to each TPO by email with a PDF of the funnel and the departments', async () => {
+    const sent: OutMessage[] = [];
+    const before = transports.email;
+    setTransport('email', async (m) => { if (m.template === 'tpo_digest') sent.push(m); });
+    try {
+      await tpoDigests();
+      await dispatchQueued(1000);
+      expect(sent.length).toBeGreaterThan(0);
+      const m = sent.find((x) => (x.vars as any).registered > 0) ?? sent[0];
+      expect(m.attachments?.[0].contentType).toBe('application/pdf');
+      expect(m.attachments![0].content.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(m.attachments![0].filename).toMatch(/-digest-\d{4}-\d{2}-\d{2}\.pdf$/);
+      expect(Array.isArray((m.vars as any).departments)).toBe(true);
+      // Running it again the same day queues nothing new.
+      await tpoDigests();
+      await dispatchQueued(1000);
+      expect(sent.filter((x) => x.to === m.to && (x.vars as any).drive_id === (m.vars as any).drive_id && (x.vars as any).college_id === (m.vars as any).college_id)).toHaveLength(1);
+    } finally {
+      setTransport('email', before);
+    }
+  });
+});
+
+describe('go-live: housekeeping', () => {
+  it('expired one-time codes are purged after a day', async () => {
+    const old = await asSystem((t) => t.one(`INSERT INTO otp_codes (tenant_id, mobile, purpose, code_hash, expires_at) VALUES ($1, '9000000088', 'x', 'h', now() - interval '2 days') RETURNING id`, [demo.tenantId]));
+    const fresh = await asSystem((t) => t.one(`INSERT INTO otp_codes (tenant_id, mobile, purpose, code_hash, expires_at) VALUES ($1, '9000000088', 'x', 'h', now() - interval '1 hour') RETURNING id`, [demo.tenantId]));
+    expect(await purgeOtpCodes()).toBeGreaterThanOrEqual(1);
+    const left = await asSystem((t) => t.q(`SELECT id FROM otp_codes WHERE mobile = '9000000088'`));
+    expect(left.map((r: any) => r.id)).toEqual([fresh.id]);
+    expect(left.some((r: any) => r.id === old.id)).toBe(false);
+  });
+
+  it('the embedded database is backed up nightly, keeping BACKUP_DAYS of copies', async () => {
+    if (dbKind() !== 'pglite') return expect(await backupDatabase()).toBeNull();
+    const dir = mkdtempSync(join(tmpdir(), 'campus-backup-'));
+    const saved = { dir: config.backupDir, days: config.backupDays };
+    try {
+      config.backupDir = dir;
+      config.backupDays = 14;
+      writeFileSync(join(dir, 'campus-2026-12-01.tar.gz'), 'old');
+      writeFileSync(join(dir, 'campus-2027-01-01.tar.gz'), 'recent');
+      const file = await backupDatabase(new Date('2027-01-11T00:00:00Z'));
+      expect(file && existsSync(file)).toBeTruthy();
+      expect(readdirSync(dir).sort()).toEqual(['campus-2027-01-01.tar.gz', 'campus-2027-01-11.tar.gz']);
+      config.backupDays = 0;
+      expect(await backupDatabase()).toBeNull();
+    } finally {
+      config.backupDir = saved.dir;
+      config.backupDays = saved.days;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('production refuses to start without a strong APP_SECRET and an https PUBLIC_URL', () => {
+    const env = { ...process.env, NODE_ENV: 'production', APP_SECRET: 'short', PUBLIC_URL: 'http://campus.example.com' };
+    let out = '';
+    try {
+      execFileSync(process.execPath, ['--import', 'tsx', '-e', "await import('./server/src/config.ts')"], { env, stdio: 'pipe' });
+    } catch (e: any) {
+      out = String(e.stderr);
+    }
+    expect(out).toMatch(/Refusing to start in production/);
+    expect(out).toMatch(/APP_SECRET/);
+    expect(out).toMatch(/PUBLIC_URL must start with https/);
   });
 });

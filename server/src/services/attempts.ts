@@ -43,6 +43,7 @@ export async function fixOrder(t: Tx, attemptId: string, paperId: string, patter
     [paperId],
   );
   let order = 0;
+  const out: { q: string; s: string; o: number; opt: string[] }[] = [];
   for (const s of pattern.sections) {
     const inSection = rows.filter((r) => r.section_id === s.id);
     const ids = inSection.map((r) => r.question_id as string);
@@ -52,9 +53,15 @@ export async function fixOrder(t: Tx, attemptId: string, paperId: string, patter
       const r = byId.get(qid)!;
       const labels = (r.options as { label: string }[]).map((o) => o.label);
       const optionOrder = r.fixed_option_order ? labels : shuffled(labels, rngFrom(seedFrom(`${attemptId}:${qid}:options`)));
-      await t.q('INSERT INTO campus_attempt_questions (attempt_id, question_id, section_id, display_order, option_order) VALUES ($1, $2, $3, $4, $5)', [attemptId, qid, s.id, order++, optionOrder]);
+      out.push({ q: qid, s: s.id, o: order++, opt: optionOrder });
     }
   }
+  // One statement, not one per question: a whole lab starts in the same minute.
+  await t.q(
+    `INSERT INTO campus_attempt_questions (attempt_id, question_id, section_id, display_order, option_order)
+     SELECT $1, x.q, x.s, x.o, ARRAY(SELECT jsonb_array_elements_text(x.opt)) FROM jsonb_to_recordset($2::text::jsonb) AS x(q uuid, s text, o int, opt jsonb)`,
+    [attemptId, JSON.stringify(out)],
+  );
 }
 
 /**

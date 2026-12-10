@@ -4,7 +4,7 @@ import { withTenant } from '../db.ts';
 import { HttpError, conflict, need, notFound, parse, tenantBySlug, tx } from '../http.ts';
 import { sessionCodeHash, sign } from '../security.ts';
 import { documentUrl } from '../lib.ts';
-import { limit } from './public.ts';
+import { limit, strike } from './public.ts';
 import { attemptPayload, lockAttempt, recordEvents, saveAnswers, startLiveAttempt, submitAttempt } from '../services/attempts.ts';
 import { patternByCode, TYPE_LABEL } from '../../../shared/patterns.ts';
 import { CLIENT_EVENT_KINDS } from '../../../shared/types.ts';
@@ -25,7 +25,10 @@ r.post('/campus/test/sign-in', async (req, res) => {
     }),
     req.body,
   );
-  limit(`testsignin:ip:${req.ip}`, 60, 10 * 60_000);
+  // A whole lab signs in from one address at the start of a session, so only failures count against the IP. Guessing a
+  // single candidate is stopped by that candidate's own lockout below.
+  const ipKey = `testsignin:fail:${req.ip}`;
+  limit(ipKey, 100, 10 * 60_000, false);
   const tenant = tenantBySlug(body.tenantSlug);
   const out = await withTenant(tenant.id, async (t) => {
     const cand = await t.one(`SELECT id, full_name, candidate_code, to_char(date_of_birth, 'YYYY-MM-DD') AS dob FROM campus_candidates WHERE candidate_code = $1`, [body.candidateId]);
@@ -79,7 +82,10 @@ r.post('/campus/test/sign-in', async (req, res) => {
       },
     };
   });
-  if (out.error) throw out.error;
+  if (out.error) {
+    if (out.error.status === 401 || out.error.status === 423) strike(ipKey);
+    throw out.error;
+  }
   res.json(out.body);
 });
 

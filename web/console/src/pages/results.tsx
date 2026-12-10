@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { api, downloadCsv, useAction, useApi } from '../../../src/lib/api.ts';
+import { api, useAction, useApi } from '../../../src/lib/api.ts';
 import { fmtDateTime, REASON_LABEL, SECTION_SHORT, STAGE_LABEL, STAGE_TONE } from '../../../src/lib/format.ts';
-import { Button, Card, Checkbox, cx, DataTable, Dialog, Drawer, ErrorNote, Field, Input, Loading, Notice, PageHeader, StatTile, Tabs, Tag, useToast } from '../../../src/ui/kit.tsx';
+import { Button, Card, Checkbox, cx, DataTable, Dialog, Drawer, ErrorNote, Field, Input, Loading, Notice, PageHeader, StatTile, Tabs, Tag, useToast, ExportButtons } from '../../../src/ui/kit.tsx';
 import { Bars, histData, useConsole } from '../ctx.tsx';
 
 type Track = 'technical' | 'marketing';
@@ -21,7 +21,7 @@ export function Results() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Results" sub={d?.lastRemark && `Last re-mark ${fmtDateTime(d.lastRemark.at)}: ${d.lastRemark.changed_totals} totals and ${d.lastRemark.changed_ranks} ranks changed`}
         actions={<>
-          <Button variant="secondary" disabled={!d?.rows.length} onClick={() => downloadCsv(`${drive.slug}-${track}-merit`, d.rows.map((r: any) => ({ rank: r.rank, candidate_id: r.candidateCode, name: r.name, college: r.college, department: r.department, language: r.language, total: r.total, percentile: r.percentile, ...Object.fromEntries(sectionIds.map((s) => [s, r.sections[s]?.score ?? ''])), warnings: r.warnings, submitted: REASON_LABEL[r.submitReason], minutes: r.timeTakenMinutes, stage: r.stage })))}>Export merit list</Button>
+          <ExportButtons name={`${drive.slug}-${track}-merit`} rows={() => d.rows.map((r: any) => ({ rank: r.rank, candidate_id: r.candidateCode, name: r.name, college: r.college, department: r.department, language: r.language, total: r.total, percentile: r.percentile, ...Object.fromEntries(sectionIds.map((s) => [s, r.sections[s]?.score ?? ''])), warnings: r.warnings, submitted: REASON_LABEL[r.submitReason], minutes: r.timeTakenMinutes, stage: r.stage }))} disabled={!d?.rows.length} label="Export merit list" />
           {can('campus-key:read') && can('campus:manage') && <Button variant="secondary" onClick={() => setRemark('confirm')}>Re-mark</Button>}
         </>} />
       <Tabs tabs={TRACK_TABS} value={track} onChange={setTrack} />

@@ -10,15 +10,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script>
-      // Apply the saved theme before the first paint (see src/ui/theme.ts).
-      (function () {
-        var c = localStorage.getItem('scored-theme') || 'system';
-        var d = c === 'dark' || (c === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = d ? 'dark' : 'light';
-        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#081a36');
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <script type="module" src="/src/landing.ts"></script>
   </head>
   <body class="min-h-full">
