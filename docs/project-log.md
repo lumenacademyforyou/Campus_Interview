@@ -60,5 +60,32 @@ The backend and database brought up to what a live drive needs, and the open ite
 - **Real papers and keys.** Imported by a Super Admin through Question bank → Import, never through git.
 - **Provider accounts.** MSG91 (with DLT templates) and an SMTP account have to be opened and their keys set; see [go-live.md](go-live.md).
 - **Fullscreen on lab PCs.** Has to be checked by hand on one PC per lab before each drive; the runbook lists the steps.
-- **More than one server.** The live monitor's events are in memory, so run a single instance.
+
+## 2026-12-10: Ready for a thousand at once
+
+Made the server run as several processes and several machines, and load-tested 1,000 candidates sitting one session through the real entry point.
+
+### Done
+
+- **Cluster mode.** `WEB_CONCURRENCY` (or `auto`) runs a primary that migrates and seeds once, forks the workers, replaces one that crashes (giving up after 10 crashes a minute) and drains them all on SIGTERM. It refuses to start without Postgres, since the embedded database is one process.
+- **Live monitor across processes.** Events go through Postgres NOTIFY on a dedicated, self-reconnecting LISTEN connection, sent at most once a second per session; the console reloads at most every 2 s.
+- **Jobs.** Each runs in one process at a time across all servers (Postgres advisory lock); the message sender runs everywhere.
+- **Cheaper requests.** One round trip fewer for the statement timeout and one for the role switch on every transaction; a locked paper's text read once per process; password checks asynchronous; gzip for JSON and the apps.
+- **Shutdown and failures.** `/api/ready` answers 503 while a process drains (`SHUTDOWN_DELAY_MS`); an uncaught exception exits the process to be restarted.
+- **Bulk admit cards** no longer stall the server or hold every photo in memory.
+- **Observability.** `Server-Timing` on every API answer; the access log records the full path (it was logging the router's rewritten one).
+- **Load test** now starts `server/src/index.ts` itself, adds proctors watching the monitor, fails if they hear no events, and reports the server's own time beside the client's.
+- **Bug found by it:** the compression added earlier the same day was gzipping the live event stream, so monitors received nothing. Fixed, with a test that fails on the old code.
+
+### Checks
+
+- `npm test`: 62 pass on PGlite and 62 on Postgres 16 (new: stream uncompressed and throttled, gzip and Server-Timing, job lock, draining).
+- `npm run e2e`: passes.
+- Load: 1,000 candidates over 20 s on 4 processes, every candidate step p95 at most 22 ms, no errors; 1,000 in the same instant, no errors, p95 under 3 s on a shared 4-CPU container. Details in [go-live.md](go-live.md).
+- By hand: a worker killed with SIGKILL was replaced while requests kept answering; SIGTERM stopped the cluster with exit 0.
+
+### Not done
+
+- **Uploads on several machines** need a shared volume (or object storage, not built).
+- **Rate limits** are counted per process, so with N processes an address gets up to N times the limit.
 

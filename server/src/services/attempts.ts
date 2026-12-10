@@ -67,20 +67,40 @@ export async function fixOrder(t: Tx, attemptId: string, paperId: string, patter
 /**
  * The delivery payload, built from an allow-list of fields. Never correct, min, max, solution or tags (§16).
  */
-export async function attemptPayload(t: Tx, a: AttemptRow, clientId?: string) {
-  const paper = await t.one('SELECT pattern_code FROM campus_papers WHERE id = $1', [a.paper_id]);
-  const pattern = patternByCode(paper.pattern_code);
+type PaperQuestion = { marks: number; type: string; passage_id: string | null; stem: string; options: { label: string; text: string }[]; unit: string | null; passage_title: string | null; passage_body: string | null };
+
+/**
+ * A locked paper never changes (locking is one-way, and a question version is never edited), so its text is read once
+ * per process rather than once per candidate: when a lab starts together this was the biggest query of each start.
+ */
+const lockedPapers = new Map<string, Map<string, PaperQuestion>>();
+async function paperQuestions(t: Tx, paperId: string, locked: boolean) {
+  const key = `${t.tenantId}:${paperId}`;
+  const hit = locked ? lockedPapers.get(key) : undefined;
+  if (hit) return hit;
   const rows = await t.q(
-    `SELECT aq.question_id, aq.section_id, aq.option_order, pq.marks, q.type, q.passage_id, v.stem, v.options, v.unit,
-            p.title AS passage_title, p.body AS passage_body
-     FROM campus_attempt_questions aq
-     JOIN campus_paper_questions pq ON pq.paper_id = $2 AND pq.question_id = aq.question_id
-     JOIN questions q ON q.id = aq.question_id
+    `SELECT pq.question_id, pq.marks, q.type, q.passage_id, v.stem, v.options, v.unit, p.title AS passage_title, p.body AS passage_body
+     FROM campus_paper_questions pq
+     JOIN questions q ON q.id = pq.question_id
      JOIN question_versions v ON v.id = pq.question_version_id
      LEFT JOIN question_passages p ON p.id = q.passage_id
-     WHERE aq.attempt_id = $1 ORDER BY aq.display_order`,
-    [a.id, a.paper_id],
+     WHERE pq.paper_id = $1`,
+    [paperId],
   );
+  const map = new Map(rows.map((r) => [r.question_id as string, r as PaperQuestion]));
+  if (locked) {
+    if (lockedPapers.size > 200) lockedPapers.clear();
+    lockedPapers.set(key, map);
+  }
+  return map;
+}
+
+export async function attemptPayload(t: Tx, a: AttemptRow, clientId?: string) {
+  const paper = await t.one('SELECT pattern_code, status FROM campus_papers WHERE id = $1', [a.paper_id]);
+  const pattern = patternByCode(paper.pattern_code);
+  const content = await paperQuestions(t, a.paper_id, paper.status === 'locked');
+  const order = await t.q('SELECT question_id, section_id, option_order FROM campus_attempt_questions WHERE attempt_id = $1 ORDER BY display_order', [a.id]);
+  const rows = order.filter((o) => content.has(o.question_id)).map((o) => ({ ...content.get(o.question_id)!, ...o }));
   const answers = await t.q('SELECT question_id, response, marked_for_review, time_spent_ms, seq FROM campus_attempt_answers WHERE attempt_id = $1', [a.id]);
   return {
     attemptId: a.id,

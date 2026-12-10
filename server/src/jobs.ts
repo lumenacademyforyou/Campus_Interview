@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { analyzeDb, asSystem, dbKind, dumpDb, withTenant } from './db.ts';
+import { analyzeDb, asSystem, dbKind, dumpDb, exclusive, withTenant } from './db.ts';
 import { config } from './config.ts';
 import { audit, setStage } from './lib.ts';
 import { dispatchQueued, fmtDate, fmtTime, notifyAddress, notifyCandidate } from './notify.ts';
@@ -161,7 +161,12 @@ export async function backupDatabase(now = new Date()) {
 const timers: NodeJS.Timeout[] = [];
 let inFlight = 0;
 
-function every(ms: number, name: string, fn: () => Promise<unknown>) {
+/**
+ * Runs `fn` every `ms`. With several processes or servers, a job marked `single` runs in one of them at a time (the
+ * others skip that round); the message sender is safe to run everywhere, as it claims its rows with SKIP LOCKED.
+ */
+function every(ms: number, name: string, job: () => Promise<unknown>, single = true) {
+  const fn = single ? () => exclusive(`job:${name}`, job) : job;
   let running = false;
   const tick = async () => {
     if (running) return;
@@ -188,7 +193,7 @@ export async function stopJobs(waitMs = 10_000) {
 
 export function startJobs() {
   every(60_000, 'auto-submit', autoSubmitOverdue);
-  every(5_000, 'notifications', () => dispatchQueued());
+  every(5_000, 'notifications', () => dispatchQueued(), false);
   every(10 * 60_000, 'reminders', sendReminders);
   every(60 * 60_000, 'offer-expiry', expireOffers);
   every(6 * 60 * 60_000, 'tpo-digest', tpoDigests);

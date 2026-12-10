@@ -50,14 +50,16 @@ The server refuses to start in production without a strong `APP_SECRET` and an `
 | --- | --- | --- |
 | `PORT` | `4000` | HTTP port |
 | `DATA_DIR` | `data` | Embedded database, uploads, backups and (outside production) the generated secret |
-| `DATABASE_URL` | none | A Postgres server to use instead of the embedded database. **Use it for any session of 200 or more seats.** |
+| `DATABASE_URL` | none | A Postgres server to use instead of the embedded database. **Use it for any session of 200 or more seats, and for more than one process.** A direct or session-mode connection: a transaction-mode pooler (PgBouncer, Supabase's port 6543) breaks the live monitor's LISTEN. |
+| `WEB_CONCURRENCY` | `1` | Server processes on this machine (`auto` = one per CPU). Needs `DATABASE_URL`. |
 | `APP_SECRET` | required in production | Signs tokens; at least 32 characters (`openssl rand -hex 32`). Changing it signs everyone out. |
 | `PUBLIC_URL` | required in production | The address candidates use, `https://…`. Links in messages and admit-card QR codes start with it. |
 | `MSG91_AUTH_KEY` | none | SMS through MSG91's Flow API |
 | `MSG91_TEMPLATES` | `{}` | JSON from our template name to the DLT-approved MSG91 template id, e.g. `{"otp":"65f…","test_reminder":"65e…"}`. A template with no id fails at once instead of retrying. |
 | `SMTP_URL` | none | Email, e.g. `smtps://user:pass@smtp.example.com:465` |
 | `EMAIL_FROM` | `Scored <no-reply@scored.co.in>` | Sender of every email |
-| `DB_POOL_MAX` | `20` | Postgres connections per server |
+| `DB_POOL_MAX` | `10` | Postgres connections per process. Keep `WEB_CONCURRENCY × (DB_POOL_MAX + 1)` across all servers under the database's connection limit. |
+| `SHUTDOWN_DELAY_MS` | `5000` in production | On SIGTERM, how long a process keeps serving while `/api/ready` says 503, so the load balancer moves traffic first |
 | `DB_STATEMENT_TIMEOUT` | `20s` | Longest a single statement may run; the request then answers 503 "busy" |
 | `JOBS` | on | `off` stops the scheduled jobs on this server |
 | `DEMO_SEED` | off in production | `on` creates the demo organisation in an empty database |
@@ -67,11 +69,13 @@ The server refuses to start in production without a strong `APP_SECRET` and an `
 How it behaves in production:
 
 - **Messages** are queued in `notifications` and sent every few seconds; one-time codes are sent at once. A failed send is retried 5 times with growing gaps (1, 2, 4, 8 minutes), then marked failed with the provider's error in `last_error`. A sent code is wiped from the table. Without a provider for a channel, its messages are marked `skipped`.
-- **Probes:** `GET /api/health` answers without touching the database; `GET /api/ready` checks the database and that row-level security still applies, and answers 503 with the reason if not.
+- **Probes:** `GET /api/health` answers without touching the database; `GET /api/ready` checks the database and that row-level security still applies, and answers 503 with the reason if not, or while the process is shutting down.
 - **Security headers** on every response: a Content-Security-Policy allowing only our own scripts, HSTS on https, no framing, and no camera, microphone or location.
-- **Logs:** one JSON line per API request with a request id, which the client also gets in `X-Request-Id` and in any error.
+- **Logs:** one JSON line per API request with a request id, which the client also gets in `X-Request-Id` and in any error. `Server-Timing` on every API answer gives the server's own time, so a slow screen can be told apart from a slow network.
+- **Compression:** JSON and the apps are gzipped (a test's start payload goes from ~60 KB to a fifth of that); the live event stream is not.
 - **Shutdown:** on `SIGTERM` the server stops taking requests, lets running ones and jobs finish (up to 10 s) and closes the database, so the embedded one is flushed to disk.
-- **One server.** The live monitor's events are held in memory, so run a single instance. The scheduled jobs are safe to run on more than one.
+- **Several processes or servers.** With `DATABASE_URL`, run `WEB_CONCURRENCY` processes per machine and as many machines as needed behind a load balancer. Live monitor events cross between them through Postgres NOTIFY. Each scheduled job runs in one process at a time (a Postgres advisory lock); the message sender runs everywhere. A process that crashes is replaced by the primary. Two things stay per machine: uploads (`DATA_DIR/uploads`, so give every machine the same shared volume) and the sign-in rate limits (each process counts its own).
+- **Crashes:** an uncaught exception is logged and the process exits to be restarted clean, rather than serving in an unknown state.
 
 In production OTPs are never shown on screen or written to the log.
 
@@ -82,7 +86,8 @@ npm run typecheck
 npm test                      # 58 tests, embedded database
 DATABASE_URL=postgres://… npm test   # the same against Postgres (an empty database)
 npm run e2e                   # builds, then the whole journey in Chromium
-npm run loadtest              # 200 candidates on one session; CANDIDATES, SECONDS, RAMP_S, DATABASE_URL
+npm run loadtest              # 200 candidates on one session, through the real server
+CANDIDATES=1000 WEB_CONCURRENCY=4 DATABASE_URL=postgres://… npm run loadtest   # a thousand at once
 ```
 
 The tests cover marking, ranking, shortlist rules, eligibility, shuffling, violations, the test engine, and the API's security rules (tenant isolation, append-only tables, sign-in lockout, no answer key in the test payload, autosave ordering, auto-submit, key permissions and proctor and interviewer scoping). They also cover the go-live behaviour: probes and headers, SMS codes sent and wiped, retries, the TPO digest PDF, backups, OTP clean-up, the production start-up guard and the Excel export.

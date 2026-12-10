@@ -2,7 +2,7 @@ import type { Response } from 'express';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Tx } from './db.ts';
+import { crossProcess, listenDb, notifyDb, type Tx } from './db.ts';
 import { config } from './config.ts';
 import { sign } from './security.ts';
 import { badRequest } from './http.ts';
@@ -67,15 +67,56 @@ export async function readDocument(t: Tx, id: string): Promise<{ mime: string; f
 
 // ---------- live events (SSE) ----------
 
-const listeners = new Map<string, Set<Response>>();
+/**
+ * Live monitor events. Each process holds its own browsers' streams; with Postgres, events go through NOTIFY so a
+ * browser on one process hears what happened on another (several processes, or several servers).
+ *
+ * The same event is sent at most once a second: when a lab of 500 starts together, the monitor needs to know "this
+ * session changed", not 500 times, and every event makes every open monitor reload.
+ */
+const streams = new Map<string, Set<Response>>();
+const CHANNEL = 'campus_events';
+let listening = false;
+
 export function subscribe(tenantId: string, res: Response) {
-  const set = listeners.get(tenantId) ?? new Set();
+  if (!listening && crossProcess()) {
+    listening = true;
+    listenDb(CHANNEL, (payload) => {
+      try {
+        const m = JSON.parse(payload);
+        deliver(m.tenantId, m.event, m.data);
+      } catch { /* not ours */ }
+    });
+  }
+  const set = streams.get(tenantId) ?? new Set();
   set.add(res);
-  listeners.set(tenantId, set);
+  streams.set(tenantId, set);
   res.on('close', () => set.delete(res));
 }
+
+function deliver(tenantId: string, event: string, data: unknown) {
+  for (const res of streams.get(tenantId) ?? []) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+const THROTTLE_MS = 1000;
+const recent = new Map<string, { at: number; pending?: ReturnType<typeof setTimeout> }>();
 export function publish(tenantId: string, event: string, data: Record<string, unknown>) {
-  for (const res of listeners.get(tenantId) ?? []) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const key = `${tenantId}|${event}|${JSON.stringify(data)}`;
+  const now = Date.now();
+  const r = recent.get(key);
+  if (r && now - r.at < THROTTLE_MS) {
+    // Inside the window: one trailing send at its end carries everything since.
+    r.pending ??= setTimeout(() => { r.pending = undefined; r.at = Date.now(); send(tenantId, event, data); }, THROTTLE_MS - (now - r.at)).unref();
+    return;
+  }
+  recent.set(key, { at: now });
+  if (recent.size > 5000) for (const [k, v] of recent) if (now - v.at > 60_000 && !v.pending) recent.delete(k);
+  send(tenantId, event, data);
+}
+
+function send(tenantId: string, event: string, data: Record<string, unknown>) {
+  if (!crossProcess()) return deliver(tenantId, event, data);
+  void notifyDb(CHANNEL, JSON.stringify({ tenantId, event, data }))?.catch((e: any) => console.error('[events] notify failed:', e.message));
 }
 
 export const normaliseName = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { config } from './config.ts';
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
@@ -29,10 +29,11 @@ export function hashPassword(pw: string): string {
   return `scrypt:${salt.toString('hex')}:${scryptSync(pw, salt, 32).toString('hex')}`;
 }
 
-export function checkPassword(pw: string, stored: string | null): boolean {
+/** Async: scrypt takes ~50 ms of CPU, which the synchronous version would take from every other request. */
+export async function checkPassword(pw: string, stored: string | null): Promise<boolean> {
   if (!stored) return false;
   const [, salt, hash] = stored.split(':');
-  const got = scryptSync(pw, Buffer.from(salt, 'hex'), 32);
+  const got = await new Promise<Buffer>((res, rej) => scrypt(pw, Buffer.from(salt, 'hex'), 32, (e, k) => (e ? rej(e) : res(k))));
   return timingSafeEqual(got, Buffer.from(hash, 'hex'));
 }
 

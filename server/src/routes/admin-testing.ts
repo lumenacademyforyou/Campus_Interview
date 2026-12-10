@@ -1,9 +1,11 @@
 import { Router, type Request } from 'express';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { z } from 'zod';
 import type { Tx } from '../db.ts';
 import { badRequest, conflict, forbidden, has, need, needAny, notFound, parse, tx, uuid } from '../http.ts';
-import { audit, documentUrl, parseCsv, publish, readDocument, setStage } from '../lib.ts';
+import { audit, documentUrl, parseCsv, publish, setStage } from '../lib.ts';
 import { randomToken, sessionCode, sessionCodeHash } from '../security.ts';
 import { config } from '../config.ts';
 import { notifyCandidate } from '../notify.ts';
@@ -285,17 +287,20 @@ r.post('/campus/sessions/:id/admit-cards', need('campus:manage'), async (req, re
 });
 
 r.get('/campus/sessions/:id/admit-cards.pdf', need('campus:manage'), async (req, res) => {
-  const pdf = await tx(req, async (t) => {
-    const cards = await t.q(
-      `SELECT sc.id, sc.admit_snapshot, c.photo_document_id FROM campus_session_candidates sc JOIN campus_registrations r ON r.id = sc.registration_id
-       JOIN campus_candidates c ON c.id = r.candidate_id WHERE sc.session_id = $1 AND sc.superseded_at IS NULL ORDER BY c.candidate_code`,
-      [req.params.id],
-    );
-    if (!cards.length) throw notFound('No candidates assigned');
-    const items = [];
-    for (const c of cards) items.push({ snapshot: c.admit_snapshot, verifyUrl: `${config.publicUrl}/campus/verify/${sign({ k: 'admit', tid: t.tenantId, scid: c.id }, 365 * 86400)}`, photo: c.photo_document_id ? await readDocument(t, c.photo_document_id) : null });
-    return admitCardPdfMany(items);
-  });
+  // The rows inside the transaction; the PDF (seconds, for a big session) after it, so no connection is held meanwhile.
+  const cards = await tx(req, (t) => t.q(
+    `SELECT sc.id, sc.admit_snapshot, d.storage_key, d.mime FROM campus_session_candidates sc JOIN campus_registrations r ON r.id = sc.registration_id
+     JOIN campus_candidates c ON c.id = r.candidate_id LEFT JOIN documents d ON d.id = c.photo_document_id
+     WHERE sc.session_id = $1 AND sc.superseded_at IS NULL ORDER BY c.candidate_code`,
+    [req.params.id],
+  ));
+  if (!cards.length) throw notFound('No candidates assigned');
+  const tid = req.p!.tenantId;
+  const pdf = await admitCardPdfMany(cards.map((c) => ({
+    snapshot: c.admit_snapshot,
+    verifyUrl: `${config.publicUrl}/campus/verify/${sign({ k: 'admit', tid, scid: c.id }, 365 * 86400)}`,
+    photo: c.storage_key ? () => readFile(join(config.uploadsDir, c.storage_key)).then((bytes) => ({ bytes, mime: c.mime }), () => null) : null,
+  })));
   res.type('application/pdf').setHeader('Content-Disposition', 'inline; filename="admit-cards.pdf"');
   res.send(pdf);
 });

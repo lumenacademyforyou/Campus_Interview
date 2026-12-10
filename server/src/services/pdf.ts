@@ -10,17 +10,20 @@ const NAVY = '#0f2e5c';
 const ACCENT = '#f9a91b';
 const LINE = '#dbe3ef';
 
-function render(build: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
+function render(build: (doc: PDFKit.PDFDocument) => void | Promise<void>): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 48 });
     const chunks: Buffer[] = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
-    build(doc);
-    doc.end();
+    Promise.resolve(build(doc)).then(() => doc.end(), reject);
   });
 }
+
+/** Lets other requests run between pages of a long document. */
+const breathe = () => new Promise((r) => setImmediate(r));
+type Photo = { bytes: Buffer; mime: string } | null;
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 // pdfkit's built-in fonts have no rupee glyph.
@@ -31,15 +34,20 @@ export interface AdmitSnapshot {
   sessionName: string; windowStart: string; windowEnd: string; reportingAt: string; venue: string | null; instructions: string[];
 }
 
-type AdmitItem = { snapshot: AdmitSnapshot; verifyUrl: string; photo?: { bytes: Buffer; mime: string } | null };
+/** `photo` may be a loader, so a whole session's photos are read one page at a time rather than all held in memory. */
+type AdmitItem = { snapshot: AdmitSnapshot; verifyUrl: string; photo?: Photo | (() => Promise<Photo>) };
 export const admitCardPdf = (snapshot: AdmitSnapshot, verifyUrl: string, photo?: { bytes: Buffer; mime: string } | null) => admitCardPdfMany([{ snapshot, verifyUrl, photo }]);
 
 /** One page per card, for a single candidate or a whole session. */
 export async function admitCardPdfMany(items: AdmitItem[]) {
-  const qrs = await Promise.all(items.map((i) => QRCode.toBuffer(i.verifyUrl, { margin: 1, width: 220 })));
-  return render((doc) => items.forEach(({ snapshot: s, verifyUrl, photo }, k) => {
+  // A whole session is hundreds of pages, several seconds of work: drawn a few pages at a time, so the server keeps
+  // answering candidates meanwhile (one go stalled every request on the process for 3.4 s at 1,000 cards).
+  return render(async (doc) => { for (const [k, item] of items.entries()) {
+    if (k % 5 === 4) await breathe();
+    const { snapshot: s, verifyUrl } = item;
+    const photo = typeof item.photo === 'function' ? await item.photo() : item.photo;
+    const qr = await QRCode.toBuffer(verifyUrl, { margin: 1, width: 220 });
     if (k > 0) doc.addPage();
-    const qr = qrs[k];
     doc.fillColor(BRAND).fontSize(20).text(s.tenantName, { continued: true }).fillColor(INK).text('  Admit card');
     doc.fontSize(11).fillColor(MUTED).text(s.drive).moveDown();
     const top = doc.y;
@@ -61,7 +69,7 @@ export async function admitCardPdfMany(items: AdmitItem[]) {
     doc.fontSize(10).fillColor(INK);
     s.instructions.forEach((i, n) => doc.text(`${n + 1}. ${i}`, { width: 500 }));
     doc.moveDown().fillColor(MUTED).fontSize(8).text(`Scan the QR code at the lab door to verify this card. ${verifyUrl}`, { width: 500 });
-  }));
+  } });
 }
 
 export interface OfferSnapshot {

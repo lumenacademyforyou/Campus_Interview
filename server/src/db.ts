@@ -27,6 +27,11 @@ interface Engine {
   transaction<T>(fn: (c: Conn) => Promise<T>): Promise<T>;
   query<T = any>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
   close(): Promise<void>;
+  /** Postgres only: runs `fn` unless another process holds the lock `key`; returns whether it ran. */
+  exclusive?(key: string, fn: () => Promise<unknown>): Promise<boolean>;
+  /** Postgres only: cross-process messages (LISTEN/NOTIFY) on one channel. */
+  notify?(channel: string, payload: string): Promise<void>;
+  listen?(channel: string, onMessage: (payload: string) => void): void;
   /** PGlite only: a gzipped tarball of the data directory, for backups. */
   dump?(): Promise<Blob>;
 }
@@ -77,7 +82,8 @@ function postgresEngine(url: string): Engine {
   pg.types.setTypeParser(1082, (v) => new Date(`${v}T00:00:00Z`)); // date, as UTC midnight like PGlite
   const pool = new pg.Pool({
     connectionString: url,
-    max: Number(process.env.DB_POOL_MAX ?? 20),
+    // Per process: with WEB_CONCURRENCY processes the server opens up to that many times this, plus one listener each.
+    max: Number(process.env.DB_POOL_MAX ?? 10),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
     application_name: 'campus-recruitment',
@@ -112,8 +118,8 @@ function postgresEngine(url: string): Engine {
     async transaction(fn) {
       const c = await pool.connect();
       try {
-        await c.query('BEGIN');
-        await c.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT.replace(/'/g, '')}'`);
+        // One round trip for both: at a thousand requests a second, each extra one is a thousand more.
+        await c.query(`BEGIN; SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT.replace(/'/g, '')}'`);
         const out = await fn(conn(c));
         await c.query('COMMIT');
         return out;
@@ -125,9 +131,59 @@ function postgresEngine(url: string): Engine {
       }
     },
     query: (sql, params) => pool.query(sql, params as any[]) as any,
-    close: () => pool.end(),
+    async exclusive(key, fn) {
+      // A session lock on its own connection, held for the whole job however many transactions the job runs.
+      const c = await pool.connect();
+      try {
+        const got = (await c.query('SELECT pg_try_advisory_lock(727275, hashtext($1)) AS ok', [key])).rows[0]?.ok;
+        if (!got) return false;
+        try {
+          await fn();
+        } finally {
+          await c.query('SELECT pg_advisory_unlock(727275, hashtext($1))', [key]);
+        }
+        return true;
+      } finally {
+        c.release();
+      }
+    },
+    async notify(channel, payload) {
+      await pool.query('SELECT pg_notify($1, $2)', [channel, payload]);
+    },
+    listen(channel, onMessage) {
+      // A dedicated connection: a pooled one would be handed to other queries and miss notifications.
+      let client: pg.Client | null = null;
+      let stopped = false;
+      const connect = async (delay = 0) => {
+        if (stopped) return;
+        if (delay) await new Promise((r) => setTimeout(r, delay).unref());
+        const c = new pg.Client({ connectionString: url, application_name: 'campus-recruitment-listen' });
+        c.on('notification', (m) => { if (m.channel === channel && m.payload) onMessage(m.payload); });
+        c.on('error', (e) => {
+          console.error('[db] listener lost its connection:', e.message);
+          c.end().catch(() => {});
+          if (client === c) { client = null; void connect(Math.min(30_000, (delay || 500) * 2)); }
+        });
+        try {
+          await c.connect();
+          await c.query(`LISTEN ${pg.escapeIdentifier(channel)}`);
+          client = c;
+        } catch (e: any) {
+          console.error('[db] listener could not connect:', e.message);
+          c.end().catch(() => {});
+          void connect(Math.min(30_000, (delay || 500) * 2));
+        }
+      };
+      void connect();
+      listeners.push(async () => { stopped = true; await client?.end().catch(() => {}); });
+    },
+    close: async () => {
+      for (const stop of listeners.splice(0)) await stop();
+      await pool.end();
+    },
   };
 }
+const listeners: (() => Promise<void>)[] = [];
 
 export const dbKind = () => engine?.kind;
 
@@ -181,6 +237,21 @@ export async function analyzeDb(opts: { postgresToo?: boolean } = {}): Promise<b
   return true;
 }
 
+/**
+ * Runs a job in only one process at a time across every server on the database (Postgres); a process that finds the
+ * job running elsewhere skips this round. The embedded database has a single process, so it just runs.
+ */
+export async function exclusive(key: string, fn: () => Promise<unknown>): Promise<boolean> {
+  if (!engine) throw new Error('Database not open');
+  if (!engine.exclusive) { await fn(); return true; }
+  return engine.exclusive(key, fn);
+}
+
+/** Cross-process messages, for the live monitor; undefined on the embedded database (one process, nothing to cross). */
+export const notifyDb = (channel: string, payload: string) => engine?.notify?.(channel, payload);
+export const listenDb = (channel: string, onMessage: (payload: string) => void) => engine?.listen?.(channel, onMessage);
+export const crossProcess = () => !!engine?.notify;
+
 export async function pingDb(): Promise<void> {
   if (!engine) throw new Error('Database not open');
   await engine.query('SELECT 1');
@@ -207,8 +278,8 @@ function wrap(c: Conn, tenantId: string): Tx {
 export function withTenant<T>(tenantId: string, fn: (t: Tx) => Promise<T>): Promise<T> {
   if (!engine) throw new Error('Database not open');
   return engine.transaction(async (c) => {
-    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
-    await c.query('SET LOCAL ROLE lumen_app');
+    // set_config('role', …, true) is SET LOCAL ROLE: both in one round trip.
+    await c.query(`SELECT set_config('app.tenant_id', $1, true), set_config('role', 'lumen_app', true)`, [tenantId]);
     return fn(wrap(c, tenantId));
   });
 }

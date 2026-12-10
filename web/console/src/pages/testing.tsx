@@ -315,11 +315,13 @@ export function Monitor() {
     const poll = setInterval(() => mon.reload(), 10_000);
     const tick = setInterval(() => setNow(Date.now()), 1000);
     const es = new EventSource(`/api/events?token=${encodeURIComponent(getToken('console') ?? '')}`);
+    // At most one reload every 2 s however many events arrive: a debounce would never fire while a lab of hundreds keeps
+    // saving, and reloading on every event would multiply the server's work by the number of open monitors.
     let t: ReturnType<typeof setTimeout> | null = null;
+    let last = 0;
     es.addEventListener('campus.session.changed', (e) => {
-      if (JSON.parse((e as MessageEvent).data).sessionId !== current) return;
-      if (t) clearTimeout(t);
-      t = setTimeout(() => mon.reload(), 500);
+      if (JSON.parse((e as MessageEvent).data).sessionId !== current || t) return;
+      t = setTimeout(() => { t = null; last = Date.now(); mon.reload(); }, Math.max(300, 2000 - (Date.now() - last)));
     });
     return () => { clearInterval(poll); clearInterval(tick); es.close(); if (t) clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

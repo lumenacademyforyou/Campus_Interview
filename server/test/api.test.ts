@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
-import { createApp } from '../src/app.ts';
+import { createApp, startDraining } from '../src/app.ts';
+import { publish } from '../src/lib.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { asSystem, closeDb, dbKind, withTenant } from '../src/db.ts';
+import { asSystem, closeDb, dbKind, exclusive, withTenant } from '../src/db.ts';
 import { config } from '../src/config.ts';
 import { dispatchQueued, MAX_SEND_ATTEMPTS, PermanentSendError, setTransport, transports, type OutMessage } from '../src/notify.ts';
 import { loadTenants } from '../src/http.ts';
@@ -379,5 +380,55 @@ describe('go-live: housekeeping', () => {
     expect(out).toMatch(/Refusing to start in production/);
     expect(out).toMatch(/APP_SECRET/);
     expect(out).toMatch(/PUBLIC_URL must start with https/);
+  });
+});
+
+describe('scale: several processes and many users', () => {
+  it('the live monitor stream is never compressed and carries events, at most once a second per session', async () => {
+    const token = await staffToken('proctor@scored.test');
+    const ctrl = new AbortController();
+    const res = await fetch(`${base}/api/events?token=${encodeURIComponent(token)}`, { headers: { 'accept-encoding': 'gzip' }, signal: ctrl.signal });
+    // Compressing the stream would hold every event back in a buffer: the monitor would go quiet.
+    expect(res.headers.get('content-encoding')).toBeNull();
+    const reader = res.body!.getReader();
+    let text = '';
+    const read = (async () => { try { for (;;) { const { value, done } = await reader.read(); if (done) return; text += new TextDecoder().decode(value); } } catch { /* aborted */ } })();
+    await new Promise((r) => setTimeout(r, 300));
+    const sessionId = `throttle-${Date.now()}`;
+    for (let i = 0; i < 20; i++) publish(demo.tenantId, 'campus.session.changed', { sessionId });
+    await new Promise((r) => setTimeout(r, 1600));
+    ctrl.abort();
+    await read;
+    expect(text).toContain('event: hello');
+    // Twenty changes in a moment: one event now, one trailing at the end of the second.
+    expect(text.split(sessionId).length - 1).toBe(2);
+  });
+
+  it('JSON is gzipped for clients that accept it, and every API answer carries Server-Timing', async () => {
+    const res = await fetch(`${base}/api/public/campus/drives/campus-2027`, { headers: { 'accept-encoding': 'gzip' } });
+    expect(res.headers.get('content-encoding')).toBe('gzip');
+    expect((await res.json()).colleges.length).toBeGreaterThan(0);
+    expect(res.headers.get('server-timing')).toMatch(/^app;dur=\d+(\.\d)?$/);
+  });
+
+  it('a job runs in one process at a time: a second runner skips while the first holds it', async () => {
+    let inner: boolean | undefined;
+    const outer = await exclusive('test-job', async () => { inner = await exclusive('test-job', async () => {}); });
+    expect(outer).toBe(true);
+    // Postgres holds a lock across processes; the embedded database has only one process, so it just runs.
+    expect(inner).toBe(dbKind() === 'postgres' ? false : true);
+    expect(await exclusive('test-job', async () => {})).toBe(true);
+  });
+
+  it('while shutting down, ready answers 503 so the load balancer drains this process', async () => {
+    startDraining();
+    try {
+      const r = await call('GET', '/ready');
+      expect(r.status).toBe(503);
+      expect(r.body.reason).toBe('shutting down');
+      expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    } finally {
+      startDraining(false);
+    }
   });
 });

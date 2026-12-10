@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,6 +14,10 @@ import { r as testingRoutes } from './routes/admin-testing.ts';
 import { r as interviewRoutes } from './routes/admin-interviews.ts';
 import { r as reportRoutes } from './routes/reports.ts';
 
+let draining = false;
+/** Called on shutdown: /api/ready answers 503 so the load balancer stops sending new requests here. */
+export const startDraining = (on = true) => { draining = on; };
+
 export async function createApp(dbDir = config.dbDir) {
   await openDb(dbDir);
   await analyzeDb();
@@ -22,11 +27,16 @@ export async function createApp(dbDir = config.dbDir) {
   app.disable('x-powered-by');
   app.use(securityHeaders);
   app.use(requestLog);
+  // A test's start payload is ~60 KB of JSON and a lab shares one uplink: gzip makes it a fifth of that. The event
+  // stream is left alone, since compressing it would hold events back until a buffer fills. (originalUrl: by the time
+  // this runs, the /api router has rewritten req.path.)
+  app.use(compression({ threshold: 1024, filter: (req, res) => !req.originalUrl.startsWith('/api/events') && compression.filter(req, res) }));
 
   // Probes for the load balancer and the deploy: health never touches the database; ready checks it, and that the
   // tenant boundary still holds, and answers 503 with the reason when it doesn't.
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.get('/api/ready', async (_req, res) => {
+    if (draining) return res.status(503).json({ ok: false, reason: 'shutting down' });
     try {
       await pingDb();
       await assertRlsEnforced();
@@ -84,13 +94,22 @@ function requestLog(req: express.Request, res: express.Response, next: express.N
   const id = (typeof req.headers['x-request-id'] === 'string' && /^[\w-]{8,64}$/.test(req.headers['x-request-id']) ? req.headers['x-request-id'] : randomUUID());
   (req as any).id = id;
   res.setHeader('X-Request-Id', id);
-  if (!req.path.startsWith('/api/') || req.path === '/api/health' || process.env.VITEST) return next();
+  if (!req.path.startsWith('/api/') || req.path === '/api/health') return next();
   const start = process.hrtime.bigint();
+  // Server-Timing: the server's own share of the response time, so a slow page can be told apart from a slow network.
+  const writeHead = res.writeHead;
+  res.writeHead = function (this: express.Response, ...args: any[]) {
+    if (!res.headersSent) res.setHeader('Server-Timing', `app;dur=${(Number(process.hrtime.bigint() - start) / 1e6).toFixed(1)}`);
+    return (writeHead as any).apply(this, args);
+  } as any;
+  // originalUrl: routers rewrite req.path to their own mount point. Without the query, which can carry a token.
+  const path = req.originalUrl.split('?')[0];
   res.on('finish', () => {
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    const line = { t: new Date().toISOString(), id, method: req.method, path: req.path, status: res.statusCode, ms: Math.round(ms), ip: req.ip, tenant: req.p?.tenantId, user: req.p?.userId };
+    const line = { t: new Date().toISOString(), id, method: req.method, path, status: res.statusCode, ms: Math.round(ms), ip: req.ip, tenant: req.p?.tenantId, user: req.p?.userId };
+    if (process.env.VITEST) return;
     if (config.production) console.log(JSON.stringify(line));
-    else if (res.statusCode >= 400 || ms > 500) console.log(`${req.method} ${req.path} ${res.statusCode} ${Math.round(ms)}ms`);
+    else if (res.statusCode >= 400 || ms > 500) console.log(`${req.method} ${path} ${res.statusCode} ${Math.round(ms)}ms`);
   });
   next();
 }
