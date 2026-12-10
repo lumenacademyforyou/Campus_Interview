@@ -1,0 +1,12 @@
+{
+  "name": "Scored Campus Recruitment",
+  "short_name": "Scored Campus",
+  "start_url": "/campus/",
+  "display": "standalone",
+  "background_color": "#fcf7ec",
+  "theme_color": "#0f2e5c",
+  "icons": [
+    { "src": "/brand/app-icon-round-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/app-icon-round-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

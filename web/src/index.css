@@ -1,48 +1,200 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
-/* Design tokens. Components use these names only: no raw hex, rgb() or hsl() outside this file. */
+/* Scored design tokens, from the same brand kit as the school management console: Deep Navy #0F2E5C (ink, the menu),
+   Royal Blue #1554C9 (actions), the Teal #12C2C9 to Sky Blue #1E8FE6 arc of the logo, Sun Amber #F9A91B (highlights,
+   never body text) and Warm Cream (the page). Components use these names only: no raw hex, rgb() or hsl() outside this
+   file. The dark theme below redefines the same names, so no screen needs its own dark classes. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-sans: "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  --color-canvas: #f6f7fb;
+  --color-canvas: #fcf7ec;
   --color-surface: #ffffff;
-  --color-sunken: #eef0f6;
-  --color-line: #dfe3ec;
-  --color-line-strong: #c3c9d6;
-  --color-ink: #161b2e;
-  --color-ink-soft: #3a4157;
-  --color-muted: #646c82;
-  --color-faint: #8f96a8;
+  --color-sunken: #f6efe0;
+  --color-line: #e6e1d6;
+  --color-line-strong: #cfc8b8;
+  --color-ink: #0f2e5c;
+  --color-ink-soft: #3c4043;
+  --color-muted: #5f6368;
+  --color-faint: #8a8f96;
 
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #dfe3ff;
-  --color-brand-200: #c3c9ff;
-  --color-brand-500: #5b5ff0;
-  --color-brand-600: #4a46e0;
-  --color-brand-700: #3c36bf;
-  --color-brand-900: #211d6b;
+  /* Royal Blue (600) down to Deep Navy (900) */
+  --color-brand-50: #eef4fd;
+  --color-brand-100: #d9e6fb;
+  --color-brand-200: #b5cdf6;
+  --color-brand-300: #84abee;
+  --color-brand-400: #4f84e0;
+  --color-brand-500: #2a68d6;
+  --color-brand-600: #1554c9;
+  --color-brand-700: #1446a6;
+  --color-brand-800: #133b85;
+  --color-brand-900: #0f2e5c;
+  --color-brand-950: #081a36;
 
-  --color-status-green: #138a4c;
-  --color-status-green-soft: #e3f6ec;
-  --color-status-red: #c93434;
-  --color-status-red-soft: #fde8e8;
-  --color-status-amber: #b26a00;
-  --color-status-amber-soft: #fff3dc;
-  --color-status-violet: #7a3fd1;
+  /* The logo's arc and its sun */
+  --color-teal: #12c2c9;
+  --color-sky: #1e8fe6;
+  --color-accent: #f9a91b;
+  --color-accent-soft: #fff1d2;
+  --color-accent-ink: #8f5d06;
+  --color-gold: #ffc24d;
+
+  /* The navy menu and hero: fixed in both themes */
+  --color-navy: #0f2e5c;
+  --color-navy-deep: #081a36;
+  --color-on-navy: #f8f4ea;
+  --color-on-navy-soft: #b9c6dc;
+
+  --color-status-green: #11643a;
+  --color-status-green-soft: #e3f5ea;
+  --color-status-red: #a1251c;
+  --color-status-red-soft: #fce8e6;
+  --color-status-amber: #7a4a00;
+  --color-status-amber-soft: #fff1d2;
+  --color-status-violet: #6a35b8;
   --color-status-violet-soft: #f1e8ff;
-  --color-status-blue: #1d64c9;
-  --color-status-blue-soft: #e4efff;
-  --color-status-grey: #737a8c;
-  --color-status-grey-soft: #eceef3;
+  --color-status-blue: #1347ad;
+  --color-status-blue-soft: #e5edfc;
+  --color-status-grey: #3f4d60;
+  --color-status-grey-soft: #eceff3;
 
-  --color-overlay: #0d1020cc;
+  /* Snackbars: the inverse surface, as Material draws them */
+  --color-inverse: #1e2a3d;
+  --color-on-inverse: #f3f1ec;
+
+  --color-overlay: #081a36a6;
+
+  --shadow-elev-1: 0 1px 2px 0 #0f2e5c0f, 0 1px 3px 1px #0f2e5c0a;
+  --shadow-elev-2: 0 1px 2px 0 #0f2e5c14, 0 2px 6px 2px #0f2e5c0f;
+  --shadow-elev-3: 0 4px 8px 3px #0f2e5c14, 0 1px 3px 0 #0f2e5c1f;
+  --shadow-glow: 0 8px 24px -6px #1554c966;
+
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  --animate-fade-up: fade-up 420ms var(--ease-decelerate) both;
+  --animate-fade-in: fade-in 240ms ease-out both;
+  --animate-scale-in: scale-in 260ms var(--ease-decelerate) both;
+  --animate-slide-in-right: slide-in-right 320ms var(--ease-decelerate) both;
+  --animate-slide-in-left: slide-in-left 320ms var(--ease-decelerate) both;
+  --animate-slide-up: slide-up 320ms var(--ease-decelerate) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-float: float 9s ease-in-out infinite;
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes scale-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+  @keyframes slide-in-right { from { transform: translateX(100%); } to { transform: none; } }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: none; } }
+  @keyframes slide-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+  @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+  @keyframes float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(24px, -18px) scale(1.06); } }
+}
+
+/* Dark: a navy night, cream type, amber kept for emphasis (the SMS dark theme). */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #081a36;
+  --color-surface: #0c2245;
+  --color-sunken: #10274a;
+  --color-line: #1c3c68;
+  --color-line-strong: #2b4d7c;
+  --color-ink: #f8f4ea;
+  --color-ink-soft: #d7dde6;
+  --color-muted: #9daac0;
+  --color-faint: #6b7fa0;
+
+  --color-brand-50: #132f5a;
+  --color-brand-100: #1a3a6c;
+  --color-brand-200: #24457a;
+  --color-brand-500: #6ea3f2;
+  --color-brand-600: #3f7ee6;
+  --color-brand-700: #9cc2ff;
+  --color-brand-900: #d9e6fb;
+
+  --color-accent-soft: #3a2a10;
+  --color-accent-ink: #ffc24d;
+
+  --color-status-green: #6ee7b7;
+  --color-status-green-soft: #0d2e2a;
+  --color-status-red: #fda4af;
+  --color-status-red-soft: #3a1a2a;
+  --color-status-amber: #fcd34d;
+  --color-status-amber-soft: #3a2a10;
+  --color-status-violet: #c9a8ff;
+  --color-status-violet-soft: #2a1d4a;
+  --color-status-blue: #9cc2ff;
+  --color-status-blue-soft: #10294f;
+  --color-status-grey: #c3cddb;
+  --color-status-grey-soft: #1a2d4a;
+
+  --color-inverse: #e8eef8;
+  --color-on-inverse: #0f2e5c;
+  --color-overlay: #020a18cc;
+
+  --shadow-elev-1: 0 1px 2px 0 #0000004d, 0 1px 3px 1px #00000026;
+  --shadow-elev-2: 0 1px 2px 0 #0000004d, 0 2px 6px 2px #00000026;
+  --shadow-elev-3: 0 4px 8px 3px #00000033, 0 1px 3px 0 #0000004d;
+  --shadow-glow: 0 8px 28px -6px #3f7ee688;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-canvas text-ink font-sans antialiased; }
+html { color-scheme: light; }
+body { @apply bg-canvas text-ink font-sans antialiased; transition: background-color 240ms ease, color 240ms ease; }
 :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 ::selection { background: var(--color-brand-100); }
+h1, h2, h3 { letter-spacing: -0.01em; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Material Symbols (the SMS subset): only the names in fonts/material-symbols-icons.json draw. */
+.icon {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal; font-style: normal; font-size: 1.25em; line-height: 1;
+  display: inline-block; white-space: nowrap; direction: ltr; user-select: none;
+  font-feature-settings: 'liga'; font-variation-settings: 'FILL' 0, 'wght' 400;
+  -webkit-font-smoothing: antialiased;
+}
+.icon-fill { font-variation-settings: 'FILL' 1, 'wght' 500; }
+
+/* Brand surfaces */
+.bg-brand-gradient { background-image: linear-gradient(135deg, var(--color-teal) 0%, var(--color-sky) 45%, var(--color-brand-600) 100%); }
+.bg-navy-gradient { background-image: linear-gradient(160deg, #133b6e 0%, var(--color-navy) 45%, var(--color-navy-deep) 100%); }
+.text-brand-gradient {
+  background-image: linear-gradient(100deg, var(--color-teal), var(--color-sky) 40%, var(--color-brand-600) 80%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-sunken) 25%, var(--color-line) 50%, var(--color-sunken) 75%);
+  background-size: 200% 100%; animation: var(--animate-shimmer);
+}
+.grid-dots {
+  background-image: radial-gradient(circle at 1px 1px, #ffffff1f 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* The wordmark: the primary cut on light grounds, the reversed cut on the dark theme. */
+[data-wordmark='light'] { display: inline-flex; }
+[data-wordmark='dark'] { display: none; }
+[data-theme='dark'] [data-wordmark-pair] [data-wordmark='light'] { display: none; }
+[data-theme='dark'] [data-wordmark-pair] [data-wordmark='dark'] { display: inline-flex; }
+[data-wordmark-only='dark'] [data-wordmark='light'] { display: none; }
+[data-wordmark-only='dark'] [data-wordmark='dark'] { display: inline-flex; }
+
+/* Staggered entry for a list of cards */
+.stagger > * { animation: var(--animate-fade-up); }
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 6) { animation-delay: 250ms; }
+
+/* Scrollbars that sit quietly on either theme */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
 
 /* The test screen: no text selection in the question pane, nothing printable. */
 .no-select { user-select: none; -webkit-user-select: none; }

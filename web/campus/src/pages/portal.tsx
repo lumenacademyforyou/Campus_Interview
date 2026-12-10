@@ -21,12 +21,12 @@ export function Home() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={`Hello, ${me.candidate.name.split(' ')[0]}`} sub={<>{me.drive.name} · {trackLabel(me.registration.track, me.registration.language)}</>}
-        actions={<div className="text-right"><div className="text-xs text-muted">Candidate ID</div><div className="font-mono text-xl font-semibold">{me.candidate.candidateId}</div></div>} />
+        actions={<div className="rounded-2xl border border-line bg-surface px-4 py-2 shadow-elev-1 sm:text-right"><div className="text-xs text-muted">Candidate ID</div><div className="font-mono text-xl font-semibold">{me.candidate.candidateId}</div></div>} />
       {next && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-medium uppercase tracking-wide text-brand-600">Next step</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-accent-ink">Next step</div>
               <div className="mt-1 text-lg font-semibold">{next.label}</div>
               {next.detail && <div className="text-sm text-muted">{next.kind === 'interview' ? fmtDateTime(next.detail) : next.detail}</div>}
             </div>
@@ -40,12 +40,13 @@ export function Home() {
             const done = reached.has(t.stage) || (t.stage === 'interviewing' && reached.has('selected'));
             const current = t.stage === stage;
             return (
-              <li key={t.stage} className="flex flex-1 items-center gap-2 md:flex-col md:items-start">
-                <div className="flex w-full items-center">
-                  <span className={cx('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold', current ? 'bg-brand-600 text-white' : done ? 'bg-status-green text-white' : 'bg-sunken text-muted')}>{done && !current ? '✓' : i + 1}</span>
+              <li key={t.stage} className="relative flex flex-1 items-center gap-3 py-1 md:flex-col md:items-start md:gap-2 md:py-0">
+                {i < TIMELINE.length - 1 && <span aria-hidden className={cx('absolute left-[13px] top-8 h-[calc(100%-20px)] w-0.5 md:hidden', done ? 'bg-status-green' : 'bg-line')} />}
+                <div className="flex items-center md:w-full">
+                  <span className={cx('relative flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors', current ? 'bg-brand-600 text-white ring-4 ring-brand-100' : done ? 'bg-status-green text-surface' : 'bg-sunken text-muted')}>{done && !current ? '✓' : i + 1}</span>
                   {i < TIMELINE.length - 1 && <span className={cx('mx-1 hidden h-0.5 flex-1 md:block', done ? 'bg-status-green' : 'bg-line')} />}
                 </div>
-                <span className={cx('text-xs md:mt-1', current ? 'font-semibold' : 'text-muted')}>{t.label}</span>
+                <span className={cx('text-sm md:mt-1 md:text-xs', current ? 'font-semibold' : 'text-muted')}>{t.label}</span>
               </li>
             );
           })}
@@ -200,7 +201,7 @@ export function SystemCheck() {
         <ul className="flex flex-col gap-3">
           {res.map((r) => (
             <li key={r.label} className="flex items-start gap-3">
-              <span className={cx('mt-0.5 flex size-5 items-center justify-center rounded-full text-xs text-white', r.ok ? 'bg-status-green' : 'bg-status-red')}>{r.ok ? '✓' : '!'}</span>
+              <span className={cx('mt-0.5 flex size-5 items-center justify-center rounded-full text-xs text-surface', r.ok ? 'bg-status-green' : 'bg-status-red')}>{r.ok ? '✓' : '!'}</span>
               <div><div className="font-medium">{r.label}</div><div className="text-sm text-muted">{r.detail}</div></div>
             </li>
           ))}

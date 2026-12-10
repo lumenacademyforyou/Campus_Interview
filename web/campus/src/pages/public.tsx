@@ -2,17 +2,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, fileToUpload, setToken, useAction, useApi } from '../../../src/lib/api.ts';
 import { fmtDate, fmtDateTime } from '../../../src/lib/format.ts';
-import { Button, Card, Checkbox, cx, ErrorNote, Field, Input, KV, Loading, Notice, Select, Tag } from '../../../src/ui/kit.tsx';
+import { Button, Card, Checkbox, cx, ErrorNote, Field, Input, KV, Loading, Notice, Select, Tag, ThemeToggle, Wordmark, Icon } from '../../../src/ui/kit.tsx';
 
 export const Shell = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => (
-  <div className="min-h-full">
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <a href="/" className="font-semibold">Scored <span className="text-muted">Campus</span></a>
-        <Link to="/sign-in" className="text-sm text-brand-700">Candidate sign-in</Link>
+  <div className="relative min-h-full overflow-hidden">
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand-50 to-transparent" />
+    <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-96 animate-float rounded-full bg-teal/15 blur-3xl" />
+    <header className="sticky top-0 z-20 border-b border-line bg-canvas/75 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
+        <a href="/" className="shrink-0"><Wordmark app="Campus" className="h-7" /></a>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <Link to="/sign-in"><Button size="sm" variant="tonal" icon="login">Sign in</Button></Link>
+        </div>
       </div>
     </header>
-    <main className={cx('mx-auto px-4 py-8', narrow ? 'max-w-xl' : 'max-w-5xl')}>{children}</main>
+    <main className={cx('relative mx-auto animate-fade-up px-4 py-8 sm:py-12', narrow ? 'max-w-xl' : 'max-w-5xl')}>{children}</main>
   </div>
 );
 
@@ -26,8 +31,8 @@ export function DrivePage() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-brand-600">{d.tenant.name}</p>
-            <h1 className="mt-1 text-3xl font-semibold">{d.name}</h1>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-wider text-accent-ink">{d.tenant.name}</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl"><span className="text-brand-gradient">{d.name}</span></h1>
             <p className="mt-2 max-w-2xl text-ink-soft">{d.description}</p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -36,7 +41,7 @@ export function DrivePage() {
             <Link to="/sign-in" className="text-sm text-brand-700">Already registered? Sign in</Link>
           </div>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="stagger grid gap-4 md:grid-cols-3">
           <Card title="Roles">
             <ul className="flex flex-col gap-2 text-sm">{(d.roles ?? []).map((r: any, i: number) => <li key={i}><span className="font-medium">{r.title}</span> <span className="text-muted">· {r.track}</span></li>)}</ul>
             <div className="mt-3 text-sm text-muted">{d.ctcBand} · {(d.locations ?? []).join(', ')}</div>
@@ -285,7 +290,12 @@ export function SignIn() {
   });
   return (
     <Shell narrow>
-      <Card title="Sign in">
+      <div className="mb-6 text-center">
+        <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-gradient text-white shadow-glow"><Icon name="smartphone" className="text-3xl" /></span>
+        <h1 className="text-3xl font-semibold tracking-tight">Candidate sign-in</h1>
+        <p className="mt-1 text-sm text-muted">Your admit card, practice tests, interviews and offer.</p>
+      </div>
+      <Card>
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); sent ? verify.run() : request.run(); }}>
           <Field label="Registered mobile number">{(id) => <Input id={id} inputMode="numeric" maxLength={10} value={mobile} onChange={(e) => setMobile(e.target.value)} autoFocus />}</Field>
           {sent && (
@@ -295,7 +305,7 @@ export function SignIn() {
             </>
           )}
           <ErrorNote error={request.error ?? verify.error} />
-          <Button type="submit" busy={request.busy || verify.busy} disabled={!/^[6-9]\d{9}$/.test(mobile) || (!!sent && code.length < 4)}>{sent ? 'Sign in' : 'Send code'}</Button>
+          <Button type="submit" size="lg" busy={request.busy || verify.busy} disabled={!/^[6-9]\d{9}$/.test(mobile) || (!!sent && code.length < 4)}>{sent ? 'Sign in' : 'Send code'}</Button>
           <p className="text-center text-sm text-muted">Taking the test today? <Link to="/test" className="text-brand-700">Test-day sign-in</Link></p>
         </form>
       </Card>

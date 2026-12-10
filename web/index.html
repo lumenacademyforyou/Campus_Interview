@@ -2,29 +2,158 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Scored · Campus Recruitment</title>
+    <meta name="description" content="Campus hiring from registration to offer: drives, proctored tests, interviews and offer letters in one place." />
+    <meta name="theme-color" content="#fcf7ec" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Apply the saved theme before the first paint (see src/ui/theme.ts).
+      (function () {
+        var c = localStorage.getItem('scored-theme') || 'system';
+        var d = c === 'dark' || (c === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = d ? 'dark' : 'light';
+        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#081a36');
+      })();
+    </script>
     <script type="module" src="/src/landing.ts"></script>
   </head>
   <body class="min-h-full">
-    <main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-16">
-      <header>
-        <p class="text-sm font-semibold uppercase tracking-wide text-brand-600">Scored</p>
-        <h1 class="mt-2 text-3xl font-semibold">Campus Recruitment</h1>
-        <p class="mt-2 text-muted">Register for a drive, take the proctored test, book interviews and receive offers, all in one place.</p>
-      </header>
-      <div class="grid gap-4 sm:grid-cols-3">
-        <a href="/campus/d/campus-2027" class="rounded-xl border border-line bg-surface p-5 hover:border-brand-500">
-          <div class="font-semibold">Register</div><p class="mt-1 text-sm text-muted">See the drive and apply.</p>
+    <header class="sticky top-0 z-30 border-b border-line bg-canvas/75 backdrop-blur-xl">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
+        <a href="/" class="inline-flex" data-wordmark-pair>
+          <span data-wordmark="light"><img src="/brand/scored-wordmark.png" alt="Scored" class="h-8 w-auto" /></span>
+          <span data-wordmark="dark"><img src="/brand/scored-wordmark-reversed.png" alt="Scored" class="h-8 w-auto" /></span>
         </a>
-        <a href="/campus/sign-in" class="rounded-xl border border-line bg-surface p-5 hover:border-brand-500">
-          <div class="font-semibold">Candidate sign-in</div><p class="mt-1 text-sm text-muted">Admit card, practice, interviews, offer.</p>
-        </a>
-        <a href="/campus/test" class="rounded-xl border border-line bg-surface p-5 hover:border-brand-500">
-          <div class="font-semibold">Test day</div><p class="mt-1 text-sm text-muted">Sign in at the lab with your session code.</p>
-        </a>
+        <nav class="hidden items-center gap-1 text-sm font-medium text-ink-soft md:flex">
+          <a href="#how" class="rounded-full px-4 py-2 transition-colors hover:bg-sunken">How it works</a>
+          <a href="#features" class="rounded-full px-4 py-2 transition-colors hover:bg-sunken">Features</a>
+          <a href="/console/" class="rounded-full px-4 py-2 transition-colors hover:bg-sunken">Staff console</a>
+        </nav>
+        <div class="flex items-center gap-1">
+          <button id="theme" type="button" aria-label="Switch theme" title="Switch theme" class="inline-flex size-10 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sunken">
+            <span class="icon text-[22px]" aria-hidden="true">dark_mode</span>
+          </button>
+          <a href="/campus/sign-in" class="inline-flex h-10 items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-medium text-white shadow-elev-1 transition-all hover:bg-brand-700 hover:shadow-glow active:scale-[0.97]">Sign in</a>
+        </div>
       </div>
-      <a href="/console/" class="text-sm text-brand-700 underline">Staff console</a>
+    </header>
+
+    <main>
+      <section class="relative overflow-hidden">
+        <div aria-hidden="true" class="pointer-events-none absolute -left-40 -top-40 size-[34rem] animate-float rounded-full bg-teal/20 blur-3xl"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -right-40 top-20 size-[30rem] animate-float rounded-full bg-brand-600/20 blur-3xl [animation-delay:-3s]"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute bottom-0 left-1/3 size-72 animate-float rounded-full bg-accent/20 blur-3xl [animation-delay:-6s]"></div>
+        <div class="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-16 sm:pt-24 lg:grid-cols-[1.15fr_1fr]">
+          <div class="animate-fade-up">
+            <p class="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-accent-ink shadow-elev-1 backdrop-blur">
+              <span class="icon text-sm" aria-hidden="true">bolt</span> Campus drive 2027 is open
+            </p>
+            <h1 class="mt-6 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
+              From registration<br />to <span class="text-brand-gradient">offer letter.</span>
+            </h1>
+            <p class="mt-6 max-w-xl text-lg text-ink-soft">Register for a drive, take a proctored NTA-style test at your college lab, book interviews and receive your offer, all in one place.</p>
+            <div class="mt-10 flex flex-wrap gap-3">
+              <a href="/campus/d/campus-2027" class="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-600 px-7 text-base font-medium text-white shadow-glow transition-all hover:bg-brand-700 active:scale-[0.97]">
+                Register now <span class="icon transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">arrow_forward</span>
+              </a>
+              <a href="/campus/test" class="inline-flex h-12 items-center gap-2 rounded-full border border-line-strong bg-surface px-7 text-base font-medium text-ink transition-all hover:border-brand-400 hover:bg-sunken active:scale-[0.97]">
+                <span class="icon" aria-hidden="true">timer</span> Test day
+              </a>
+            </div>
+            <dl class="mt-12 grid max-w-md grid-cols-3 gap-6">
+              <div><dt class="text-xs uppercase tracking-wider text-muted">Questions</dt><dd class="mt-1 text-3xl font-semibold tabular-nums" data-count="70">70</dd></div>
+              <div><dt class="text-xs uppercase tracking-wider text-muted">Marks</dt><dd class="mt-1 text-3xl font-semibold tabular-nums" data-count="120">120</dd></div>
+              <div><dt class="text-xs uppercase tracking-wider text-muted">Negative</dt><dd class="mt-1 text-3xl font-semibold tabular-nums">0</dd></div>
+            </dl>
+          </div>
+
+          <div class="relative animate-scale-in [animation-delay:150ms]">
+            <div class="relative overflow-hidden rounded-[2rem] bg-navy-gradient p-6 text-on-navy shadow-elev-3">
+              <div aria-hidden="true" class="grid-dots absolute inset-0"></div>
+              <div class="relative flex items-center justify-between">
+                <img src="/brand/scored-wordmark-reversed.png" alt="" class="h-6 w-auto" />
+                <span class="rounded-full bg-white/10 px-3 py-1 text-xs font-medium">Admit card</span>
+              </div>
+              <div class="relative mt-6 flex items-center gap-4">
+                <div class="flex size-16 items-center justify-center rounded-2xl bg-brand-gradient text-2xl font-semibold text-white">AK</div>
+                <div>
+                  <div class="text-lg font-semibold">Your name here</div>
+                  <div class="font-mono text-sm text-on-navy-soft">CCCDDNNNN</div>
+                </div>
+              </div>
+              <div class="relative mt-6 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-on-navy-soft">Session</div><div class="mt-0.5 font-medium">Morning lab</div></div>
+                <div class="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-on-navy-soft">Duration</div><div class="mt-0.5 font-medium">Proctored, fullscreen</div></div>
+              </div>
+              <div class="relative mt-6 flex items-center justify-between rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+                <span class="flex items-center gap-2 text-sm"><span class="icon text-gold" aria-hidden="true">qr_code_2</span>Verified at the lab door</span>
+                <span class="icon text-gold" aria-hidden="true">verified</span>
+              </div>
+            </div>
+            <div class="absolute -bottom-6 -left-6 hidden animate-fade-up items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-elev-3 [animation-delay:500ms] sm:flex">
+              <span class="flex size-10 items-center justify-center rounded-full bg-status-green-soft text-status-green"><span class="icon" aria-hidden="true">task_alt</span></span>
+              <div><div class="text-sm font-semibold">Shortlisted</div><div class="text-xs text-muted">Interview on Friday, 10:30</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="border-y border-line bg-surface/60">
+        <div class="mx-auto max-w-6xl px-5 py-20">
+          <p class="text-sm font-semibold uppercase tracking-wider text-accent-ink" data-reveal>How it works</p>
+          <h2 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" data-reveal>Four steps, one portal.</h2>
+          <ol class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <li data-reveal class="rounded-3xl border border-line bg-surface p-6 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3"><span class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><span class="icon text-2xl" aria-hidden="true">how_to_reg</span></span><h3 class="mt-5 font-semibold">Register</h3><p class="mt-1 text-sm text-muted">Verify your mobile, add your education and pick a track.</p></li>
+            <li data-reveal class="rounded-3xl border border-line bg-surface p-6 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3"><span class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><span class="icon text-2xl" aria-hidden="true">quiz</span></span><h3 class="mt-5 font-semibold">Practise</h3><p class="mt-1 text-sm text-muted">A practice test with the real screen, as often as you like.</p></li>
+            <li data-reveal class="rounded-3xl border border-line bg-surface p-6 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3"><span class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><span class="icon text-2xl" aria-hidden="true">timer</span></span><h3 class="mt-5 font-semibold">Take the test</h3><p class="mt-1 text-sm text-muted">Sign in at the lab with your Candidate ID and session code.</p></li>
+            <li data-reveal class="rounded-3xl border border-line bg-surface p-6 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3"><span class="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink"><span class="icon text-2xl" aria-hidden="true">workspace_premium</span></span><h3 class="mt-5 font-semibold">Interview &amp; offer</h3><p class="mt-1 text-sm text-muted">Book a slot, meet the panel, and accept your offer online.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="features" class="mx-auto max-w-6xl px-5 py-20">
+        <div class="grid gap-5 md:grid-cols-3">
+          <a href="/campus/d/campus-2027" data-reveal class="group relative overflow-hidden rounded-3xl bg-brand-gradient p-8 text-white shadow-elev-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-glow md:col-span-2">
+            <div aria-hidden="true" class="grid-dots absolute inset-0"></div>
+            <span class="icon relative text-4xl" aria-hidden="true">school</span>
+            <h3 class="relative mt-10 text-2xl font-semibold">See the drive and apply</h3>
+            <p class="relative mt-2 max-w-md text-white/85">Roles, key dates, who can apply and the test pattern, with registration in five short steps.</p>
+            <span class="relative mt-6 inline-flex items-center gap-1 text-sm font-semibold">Open the drive <span class="icon transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">arrow_forward</span></span>
+          </a>
+          <a href="/campus/sign-in" data-reveal class="group rounded-3xl border border-line bg-surface p-8 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3">
+            <span class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><span class="icon text-2xl" aria-hidden="true">account_circle</span></span>
+            <h3 class="mt-10 text-xl font-semibold">Candidate sign-in</h3>
+            <p class="mt-2 text-sm text-muted">Admit card, practice, interviews and your offer.</p>
+            <span class="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">Sign in <span class="icon transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">arrow_forward</span></span>
+          </a>
+          <a href="/campus/test" data-reveal class="group rounded-3xl border border-line bg-surface p-8 shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3">
+            <span class="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink"><span class="icon text-2xl" aria-hidden="true">timer</span></span>
+            <h3 class="mt-10 text-xl font-semibold">Test day</h3>
+            <p class="mt-2 text-sm text-muted">Sign in at the lab with your session code.</p>
+          </a>
+          <a href="/console/" data-reveal class="group relative overflow-hidden rounded-3xl bg-navy-gradient p-8 text-on-navy shadow-elev-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-3 md:col-span-2">
+            <div aria-hidden="true" class="grid-dots absolute inset-0"></div>
+            <span class="icon relative text-4xl text-gold" aria-hidden="true">space_dashboard</span>
+            <h3 class="relative mt-10 text-2xl font-semibold">Staff console</h3>
+            <p class="relative mt-2 max-w-md text-on-navy-soft">Drives, question bank, live proctoring, merit lists, interview panels and offer letters.</p>
+            <span class="relative mt-6 inline-flex items-center gap-1 text-sm font-semibold text-gold">Open the console <span class="icon transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">arrow_forward</span></span>
+          </a>
+        </div>
+      </section>
     </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-muted">
+        <span class="inline-flex" data-wordmark-pair>
+          <span data-wordmark="light"><img src="/brand/scored-wordmark.png" alt="Scored" class="h-6 w-auto" /></span>
+          <span data-wordmark="dark"><img src="/brand/scored-wordmark-reversed.png" alt="Scored" class="h-6 w-auto" /></span>
+        </span>
+        <span>Writing history in edtech</span>
+      </div>
+    </footer>
   </body>
 </html>

@@ -1,0 +1,17 @@
+/* Self-hosted, as in the school management console: no request goes to a font host on test day.
+   Google Sans as a variable font (OFL-1.1, @fontsource-variable), and the Material Symbols subset the SMS cuts
+   (Apache-2.0): only the icon names in fonts/material-symbols-icons.json draw. */
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/google-sans/files/google-sans-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 700;
+  src: url('./fonts/material-symbols-outlined-subset.woff2') format('woff2');
+}

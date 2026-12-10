@@ -1,9 +1,9 @@
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts';
-import { cx, ErrorNote, ToastProvider } from '../../src/ui/kit.tsx';
+import { cx, ErrorNote, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { DrivePage, Register, Registered, SignIn, Verify } from './pages/public.tsx';
 import { AdmitCard, Home, Interviews, Notifications, Offer, Profile, SystemCheck } from './pages/portal.tsx';
 import { PracticeList, PracticeReview, PracticeRun } from './pages/practice.tsx';
@@ -15,6 +15,7 @@ function Portal() {
   const nav = useNavigate();
   const signedIn = !!getToken('campus');
   const notes = useApi<any[]>(signedIn ? '/campus/me/notifications' : null);
+  const loc = useLocation();
   useEffect(() => {
     const out = () => { setToken(null, 'campus'); nav('/sign-in'); };
     window.addEventListener('session-expired', out);
@@ -22,31 +23,63 @@ function Portal() {
   }, [nav]);
   if (!signedIn) return <Navigate to="/sign-in" replace />;
   const unread = notes.data?.filter((n) => !n.read_at).length ?? 0;
-  const link = ({ isActive }: { isActive: boolean }) => cx('rounded-lg px-3 py-1.5 text-sm font-medium', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken');
+  const signOut = () => { setToken(null, 'campus'); nav('/sign-in'); };
+  const iconLink = ({ isActive }: { isActive: boolean }) => cx('relative inline-flex size-10 items-center justify-center rounded-full transition-colors duration-200', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken');
   return (
-    <div className="min-h-full">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link to="/home" className="font-semibold">Scored <span className="text-muted">Campus</span></Link>
-          <nav className="flex flex-wrap gap-1">
-            <NavLink to="/home" className={link}>Home</NavLink>
-            <NavLink to="/admit-card" className={link}>Admit card</NavLink>
-            <NavLink to="/practice" className={link}>Practice</NavLink>
-            <NavLink to="/interviews" className={link}>Interviews</NavLink>
-            <NavLink to="/offer" className={link}>Offer</NavLink>
-            <NavLink to="/notifications" className={link}>Messages{unread > 0 && <span className="ml-1 rounded-full bg-brand-600 px-1.5 text-xs text-white">{unread}</span>}</NavLink>
-            <NavLink to="/profile" className={link}>Profile</NavLink>
-            <button className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-sunken" onClick={() => { setToken(null, 'campus'); nav('/sign-in'); }}>Sign out</button>
+    <div className="min-h-full pb-24 lg:pb-0">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-5">
+          <Link to="/home" className="mr-2 shrink-0"><Wordmark app="Campus" className="h-7" /></Link>
+          <nav className="hidden flex-1 items-center gap-1 lg:flex">
+            {TABS.map((t) => (
+              <NavLink key={t.to} to={t.to} className={({ isActive }) => cx('flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken')}>
+                {({ isActive }) => <><Icon name={t.icon} fill={isActive} className="text-[20px]" />{t.label}</>}
+              </NavLink>
+            ))}
           </nav>
+          <div className="ml-auto flex items-center gap-1">
+            <NavLink to="/notifications" aria-label={`Messages${unread ? `, ${unread} unread` : ''}`} title="Messages" className={iconLink}>
+              <Icon name="notifications" className="text-[22px]" />
+              {unread > 0 && <span className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-4 text-navy">{unread}</span>}
+            </NavLink>
+            <NavLink to="/profile" aria-label="Profile" title="Profile" className={iconLink}><Icon name="account_circle" className="text-[22px]" /></NavLink>
+            <ThemeToggle />
+            <IconButton icon="logout" label="Sign out" onClick={signOut} />
+          </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8"><Outlet context={{ reloadNotes: notes.reload }} /></main>
+      <main key={loc.pathname} className="mx-auto max-w-6xl animate-fade-up px-4 py-6 sm:px-5 sm:py-8"><Outlet context={{ reloadNotes: notes.reload }} /></main>
+      {/* Android-style navigation bar on phones and tablets */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-elev-3 lg:hidden" aria-label="Main">
+        <div className="mx-auto grid max-w-xl grid-cols-5">
+          {TABS.map((t) => (
+            <NavLink key={t.to} to={t.to} className="group flex flex-col items-center gap-1 pb-3 pt-2.5 text-[11px] font-medium">
+              {({ isActive }) => (
+                <>
+                  <span className={cx('flex h-8 w-16 items-center justify-center rounded-full transition-all duration-300 ease-[var(--ease-emphasized)]', isActive ? 'bg-brand-100 text-brand-700' : 'w-10 text-ink-soft group-hover:bg-sunken')}>
+                    <Icon name={t.icon} fill={isActive} className="text-[22px]" />
+                  </span>
+                  <span className={isActive ? 'font-semibold text-ink' : 'text-muted'}>{t.short}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }
 
+const TABS = [
+  { to: '/home', icon: 'home', label: 'Home', short: 'Home' },
+  { to: '/admit-card', icon: 'badge', label: 'Admit card', short: 'Admit' },
+  { to: '/practice', icon: 'quiz', label: 'Practice', short: 'Practice' },
+  { to: '/interviews', icon: 'co_present', label: 'Interviews', short: 'Interviews' },
+  { to: '/offer', icon: 'workspace_premium', label: 'Offer', short: 'Offer' },
+];
+
 function NotFound() {
-  return <div className="mx-auto max-w-md p-10"><ErrorNote error="That page doesn’t exist." /><Link to="/home" className="mt-4 block text-brand-700 underline">Go home</Link></div>;
+  return <div className="mx-auto max-w-md animate-fade-up p-10"><ErrorNote error="That page doesn’t exist." /><Link to="/home" className="mt-4 block font-medium text-brand-700">Go home</Link></div>;
 }
 
 createRoot(document.getElementById('root')!).render(

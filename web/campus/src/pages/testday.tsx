@@ -2,14 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError, getToken, setToken, useAction, useApi } from '../../../src/lib/api.ts';
 import { fmtDateTime, fmtTime } from '../../../src/lib/format.ts';
-import { Button, Card, Checkbox, ErrorNote, Field, Input, Loading, Notice } from '../../../src/ui/kit.tsx';
+import { Button, Card, Checkbox, ErrorNote, Field, Input, Loading, Notice, ThemeToggle, Wordmark } from '../../../src/ui/kit.tsx';
 import { deviceId, enterFullscreen, screenSize } from '../test/proctorGuard.ts';
 import { TestScreen } from '../test/TestScreen.tsx';
 import type { Payload } from '../test/attemptModel.ts';
 
 const KEY = 'campus-test' as const;
 const Frame = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex min-h-full flex-col items-center justify-center p-6"><div className="w-full max-w-2xl">{children}</div></div>
+  <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden p-4 sm:p-6">
+    <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 size-[28rem] rounded-full bg-teal/10 blur-3xl" />
+    <div className="relative w-full max-w-2xl animate-fade-up">
+      <div className="mb-6 flex items-center justify-between"><Wordmark app="Test day" className="h-8" /><ThemeToggle /></div>
+      {children}
+    </div>
+  </div>
 );
 
 export function TestSignIn() {

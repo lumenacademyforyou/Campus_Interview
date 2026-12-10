@@ -1,10 +1,10 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { api, getToken, setSessionKey, setToken, useAction, useApi } from '../../src/lib/api.ts';
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
-import { Button, Card, cx, ErrorNote, Field, Input, Loading, Notice, Select, ToastProvider } from '../../src/ui/kit.tsx';
+import { Avatar, Button, cx, ErrorNote, Field, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { ConsoleCtx, useDriveId, type Drive, type Me } from './ctx.tsx';
 import { Audit, Colleges, Drives, Overview, Staff } from './pages/setup.tsx';
 import { Candidates } from './pages/candidates.tsx';
@@ -15,24 +15,24 @@ import { Reports } from './pages/reports.tsx';
 
 setSessionKey('console');
 
-const NAV: { to: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
-  { to: 'overview', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
-  { to: 'drives', label: 'Drives', perms: ['campus:manage'], el: <Drives />, group: 'Drive' },
-  { to: 'colleges', label: 'Colleges', perms: ['campus:manage'], el: <Colleges />, group: 'Drive' },
-  { to: 'candidates', label: 'Candidates', perms: ['campus-candidate:read'], el: <Candidates />, group: 'Drive' },
-  { to: 'questions', label: 'Question bank', perms: ['question:read'], el: <Questions />, group: 'Test' },
-  { to: 'papers', label: 'Papers', perms: ['paper:generate', 'paper:approve'], el: <Papers />, group: 'Test' },
-  { to: 'sessions', label: 'Sessions', perms: ['campus:manage', 'campus-test:proctor'], el: <Sessions />, group: 'Test' },
-  { to: 'monitor', label: 'Live monitor', perms: ['campus-test:proctor'], el: <Monitor />, group: 'Test' },
-  { to: 'results', label: 'Results', perms: ['campus-result:read'], el: <Results />, group: 'Test' },
-  { to: 'shortlist', label: 'Shortlist', perms: ['campus-shortlist:manage'], el: <Shortlist />, group: 'Test' },
-  { to: 'interviews', label: 'Interview setup', perms: ['campus-interview:manage'], el: <InterviewSetup />, group: 'Interviews' },
-  { to: 'my-interviews', label: 'My interviews', perms: ['campus-interview:score'], el: <MyInterviews />, group: 'Interviews' },
-  { to: 'decisions', label: 'Decisions', perms: ['campus-decision:make'], el: <Decisions />, group: 'Interviews' },
-  { to: 'offers', label: 'Offers', perms: ['campus-offer:issue'], el: <Offers />, group: 'Interviews' },
-  { to: 'reports', label: 'Reports', perms: ['campus-result:read'], el: <Reports />, group: 'Insight' },
-  { to: 'staff', label: 'Staff', perms: ['staff:manage'], el: <Staff />, group: 'Admin' },
-  { to: 'audit', label: 'Audit log', perms: ['audit:read'], el: <Audit />, group: 'Admin' },
+const NAV: { to: string; icon: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
+  { to: 'overview', icon: 'dashboard', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
+  { to: 'drives', icon: 'route', label: 'Drives', perms: ['campus:manage'], el: <Drives />, group: 'Drive' },
+  { to: 'colleges', icon: 'school', label: 'Colleges', perms: ['campus:manage'], el: <Colleges />, group: 'Drive' },
+  { to: 'candidates', icon: 'groups', label: 'Candidates', perms: ['campus-candidate:read'], el: <Candidates />, group: 'Drive' },
+  { to: 'questions', icon: 'quiz', label: 'Question bank', perms: ['question:read'], el: <Questions />, group: 'Test' },
+  { to: 'papers', icon: 'description', label: 'Papers', perms: ['paper:generate', 'paper:approve'], el: <Papers />, group: 'Test' },
+  { to: 'sessions', icon: 'schedule', label: 'Sessions', perms: ['campus:manage', 'campus-test:proctor'], el: <Sessions />, group: 'Test' },
+  { to: 'monitor', icon: 'monitoring', label: 'Live monitor', perms: ['campus-test:proctor'], el: <Monitor />, group: 'Test' },
+  { to: 'results', icon: 'grade', label: 'Results', perms: ['campus-result:read'], el: <Results />, group: 'Test' },
+  { to: 'shortlist', icon: 'checklist', label: 'Shortlist', perms: ['campus-shortlist:manage'], el: <Shortlist />, group: 'Test' },
+  { to: 'interviews', icon: 'co_present', label: 'Interview setup', perms: ['campus-interview:manage'], el: <InterviewSetup />, group: 'Interviews' },
+  { to: 'my-interviews', icon: 'rate_review', label: 'My interviews', perms: ['campus-interview:score'], el: <MyInterviews />, group: 'Interviews' },
+  { to: 'decisions', icon: 'gavel', label: 'Decisions', perms: ['campus-decision:make'], el: <Decisions />, group: 'Interviews' },
+  { to: 'offers', icon: 'workspace_premium', label: 'Offers', perms: ['campus-offer:issue'], el: <Offers />, group: 'Interviews' },
+  { to: 'reports', icon: 'insights', label: 'Reports', perms: ['campus-result:read'], el: <Reports />, group: 'Insight' },
+  { to: 'staff', icon: 'manage_accounts', label: 'Staff', perms: ['staff:manage'], el: <Staff />, group: 'Admin' },
+  { to: 'audit', icon: 'history', label: 'Audit log', perms: ['audit:read'], el: <Audit />, group: 'Admin' },
 ];
 
 function Login() {
@@ -44,18 +44,37 @@ function Login() {
     nav('/');
   });
   return (
-    <div className="flex min-h-full items-center justify-center p-6">
-      <div className="w-full max-w-sm">
-        <p className="mb-4 text-center text-sm font-semibold uppercase tracking-wide text-brand-600">Scored · Recruitment console</p>
-        <Card title="Sign in">
-          <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); login.run(); }}>
+    <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
+      <aside className="relative hidden overflow-hidden bg-navy-gradient p-12 text-on-navy lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="grid-dots absolute inset-0" />
+        <div aria-hidden className="absolute -left-24 -top-24 size-96 animate-float rounded-full bg-teal/25 blur-3xl" />
+        <div aria-hidden className="absolute -bottom-32 right-0 size-[28rem] animate-float rounded-full bg-brand-600/30 blur-3xl [animation-delay:-4s]" />
+        <div className="relative animate-fade-up"><Wordmark on="dark" app="Campus" className="h-10" /></div>
+        <div className="relative max-w-md animate-fade-up [animation-delay:120ms]">
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hire the right graduates, <span className="text-gold">fairly and fast.</span></h1>
+          <p className="mt-4 text-on-navy-soft">Drives, proctored tests, interviews and offers in one console, from the first registration to the last signed letter.</p>
+          <ul className="mt-8 grid gap-3 text-sm text-on-navy-soft">
+            {[['verified_user', 'Proctored NTA-style tests with a live monitor'], ['insights', 'Merit lists, shortlists and reports in real time'], ['workspace_premium', 'Rubric interviews, decisions and offer letters']].map(([i, t]) => (
+              <li key={i} className="flex items-center gap-3"><span className="flex size-8 items-center justify-center rounded-full bg-white/10 text-gold"><Icon name={i!} /></span>{t}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-xs text-on-navy-soft">Writing history in edtech</p>
+      </aside>
+      <div className="relative flex items-center justify-center p-6">
+        <div className="absolute right-4 top-4"><ThemeToggle /></div>
+        <div className="w-full max-w-sm animate-fade-up">
+          <div className="mb-8 lg:hidden"><Wordmark app="Campus" className="h-9" /></div>
+          <h2 className="text-3xl font-semibold tracking-tight">Welcome back</h2>
+          <p className="mt-1 text-sm text-muted">Sign in to the recruitment console.</p>
+          <form className="mt-8 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); login.run(); }}>
             <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoFocus />}</Field>
             <Field label="Password">{(id) => <Input id={id} type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
             <ErrorNote error={login.error} />
-            <Button type="submit" busy={login.busy}>Sign in</Button>
+            <Button type="submit" size="lg" busy={login.busy} icon="login" className="mt-2">Sign in</Button>
           </form>
-        </Card>
-        {import.meta.env.DEV && <p className="mt-4 text-center text-xs text-muted">Demo: admin@scored.test / Campus@2027</p>}
+          {import.meta.env.DEV && <p className="mt-6 rounded-xl bg-sunken px-3 py-2 text-center text-xs text-muted">Demo: admin@scored.test / Campus@2027</p>}
+        </div>
       </div>
     </div>
   );
@@ -66,6 +85,8 @@ function Shell() {
   const me = useApi<Me>(getToken() ? '/auth/me' : null);
   const drives = useApi<Drive[]>(me.data ? '/campus/drives' : null, [me.data]);
   const [driveId, setDriveId] = useDriveId();
+  const loc = useLocation();
+  const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     const out = () => { setToken(null); nav('/login'); };
     window.addEventListener('session-expired', out);
@@ -80,37 +101,66 @@ function Shell() {
   const drive = list.find((d) => d.id === driveId) ?? list[0] ?? null;
   const items = NAV.filter((n) => can(...n.perms));
   const groups = [...new Set(items.map((n) => n.group))];
+  const signOut = () => { setToken(null); nav('/login'); };
+  const current = items.find((n) => loc.pathname.startsWith(`/${n.to}`));
+  const menu = (
+    <>
+      <div className="flex items-center justify-between px-5 pb-4 pt-5">
+        <Wordmark on="dark" app="Campus" className="h-8" />
+        <IconButton icon="close" label="Close menu" onClick={() => setNavOpen(false)} className="text-on-navy hover:bg-white/10 lg:hidden" />
+      </div>
+      <div className="mx-4 mb-3 rounded-2xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
+        <div className="truncate text-sm font-semibold text-on-navy">{me.data.tenant.name}</div>
+        <div className="text-xs text-on-navy-soft">Recruitment console</div>
+      </div>
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {groups.map((g) => (
+          <div key={g} className="mb-3">
+            <div className="mb-1 px-3 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold/80">{g}</div>
+            {items.filter((n) => n.group === g).map((n) => (
+              <NavLink key={n.to} to={`/${n.to}`} onClick={() => setNavOpen(false)}
+                className={({ isActive }) => cx('group flex items-center gap-3 rounded-full px-3 py-2 text-sm transition-all duration-200',
+                  isActive ? 'bg-white/15 font-semibold text-white shadow-[inset_3px_0_0_var(--color-accent)]' : 'text-on-navy-soft hover:bg-white/8 hover:text-white')}>
+                {({ isActive }) => <><Icon name={n.icon} fill={isActive} className="text-[20px] transition-transform duration-200 group-hover:scale-110" />{n.label}</>}
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="flex items-center gap-3 border-t border-white/10 px-4 py-3">
+        <Avatar name={me.data.name} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-on-navy">{me.data.name}</div>
+          <button className="text-xs text-on-navy-soft hover:text-gold" onClick={signOut}>Sign out</button>
+        </div>
+      </div>
+    </>
+  );
   return (
     <ConsoleCtx.Provider value={{ me: me.data, can, drives: list, drive, setDriveId, reloadDrives: drives.reload }}>
       <div className="flex min-h-full">
-        <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-surface">
-          <div className="border-b border-line p-4">
-            <div className="text-sm font-semibold">{me.data.tenant.name}</div>
-            <div className="text-xs text-muted">Recruitment console</div>
+        <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col bg-navy-gradient lg:flex">{menu}</aside>
+        {navOpen && (
+          <div className="fixed inset-0 z-50 flex animate-fade-in bg-overlay lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setNavOpen(false)}>
+            <aside className="flex h-full w-72 animate-slide-in-left flex-col rounded-r-3xl bg-navy-gradient shadow-elev-3">{menu}</aside>
           </div>
-          <nav className="flex-1 overflow-y-auto p-3">
-            {groups.map((g) => (
-              <div key={g} className="mb-4">
-                <div className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-faint">{g}</div>
-                {items.filter((n) => n.group === g).map((n) => (
-                  <NavLink key={n.to} to={`/${n.to}`} className={({ isActive }) => cx('block rounded-lg px-3 py-1.5 text-sm', isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-ink-soft hover:bg-sunken')}>{n.label}</NavLink>
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="border-t border-line p-4 text-sm">
-            <div className="font-medium">{me.data.name}</div>
-            <button className="text-xs text-brand-700" onClick={() => { setToken(null); nav('/login'); }}>Sign out</button>
-          </div>
-        </aside>
+        )}
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/95 px-6 py-2 backdrop-blur">
-            <span className="text-sm text-muted">Drive</span>
-            <Select aria-label="Drive" className="h-9 w-auto min-w-64" value={drive?.id ?? ''} onChange={(e) => setDriveId(e.target.value)}>
-              {list.map((d) => <option key={d.id} value={d.id}>{d.name} · {DRIVE_STATUS_LABEL[d.status]}</option>)}
-            </Select>
+          <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-canvas/80 px-3 py-2 backdrop-blur-xl sm:px-6">
+            <IconButton icon="menu" label="Open menu" onClick={() => setNavOpen(true)} className="lg:hidden" />
+            <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
+              <span className="text-muted">Console</span><Icon name="chevron_right" className="text-muted" /><span className="truncate font-medium">{current?.label ?? 'Home'}</span>
+            </div>
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              <Icon name="route" className="hidden text-muted sm:inline-block" />
+              <Select aria-label="Drive" className="h-10 w-auto min-w-0 max-w-[60vw] rounded-full sm:min-w-64" value={drive?.id ?? ''} onChange={(e) => setDriveId(e.target.value)}>
+                {list.map((d) => <option key={d.id} value={d.id}>{d.name} · {DRIVE_STATUS_LABEL[d.status]}</option>)}
+              </Select>
+              <ThemeToggle />
+              <IconButton icon="logout" label="Sign out" onClick={signOut} className="hidden sm:inline-flex" />
+            </div>
           </header>
-          <main className="p-6">
+          <main key={loc.pathname} className="mx-auto max-w-[1400px] animate-fade-up p-4 sm:p-6 lg:p-8">
             {!drive && !can('campus:manage', 'question:read') ? <Notice>No drives yet.</Notice> : <Outlet />}
           </main>
         </div>

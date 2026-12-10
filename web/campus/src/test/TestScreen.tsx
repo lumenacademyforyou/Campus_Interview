@@ -8,10 +8,10 @@ import { clearLocal, readLocal, SyncEngine, type Closed } from './sync.ts';
 
 const STATUS_STYLE: Record<QStatus, string> = {
   not_visited: 'bg-sunken text-ink-soft border-line-strong',
-  not_answered: 'bg-status-red text-white border-status-red',
-  answered: 'bg-status-green text-white border-status-green',
-  marked: 'bg-status-violet text-white border-status-violet',
-  answered_marked: 'bg-status-violet text-white border-status-green ring-2 ring-status-green',
+  not_answered: 'bg-status-red text-surface border-status-red',
+  answered: 'bg-status-green text-surface border-status-green',
+  marked: 'bg-status-violet text-surface border-status-violet',
+  answered_marked: 'bg-status-violet text-surface border-status-green ring-2 ring-status-green',
 };
 const STATUS_LABEL: Record<QStatus, string> = { not_visited: 'Not visited', not_answered: 'Not answered', answered: 'Answered', marked: 'Marked for review', answered_marked: 'Answered & marked (will be evaluated)' };
 const POS = 'ABCDE';
