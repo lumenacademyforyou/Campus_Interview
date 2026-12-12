@@ -93,7 +93,7 @@ async function register(page: Page, base: string, dataDir: string) {
   await page.getByLabel('Code', { exact: true }).fill(await devCode(page));
   await page.getByRole('button', { name: 'Verify' }).click();
 
-  await page.getByLabel('Full name').fill('E2E Candidate');
+  await page.getByLabel('Full name').fill('Asha Journey');
   await page.getByLabel('Email').fill('e2e.candidate@student.test');
   await page.getByLabel('Date of birth').fill('2004-03-04');
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -128,7 +128,7 @@ async function portal(page: Page, base: string) {
   await page.getByLabel('Code', { exact: true }).fill(await devCode(page));
   await page.locator('form button[type="submit"]').click();
   await page.waitForURL(/\/campus\/home/);
-  await page.getByRole('heading', { name: 'Hello, E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Hello, Asha' }).waitFor();
   await page.getByText('Your progress').waitFor();
 }
 
@@ -165,7 +165,7 @@ async function consoleCheck(page: Page, base: string, ready: Ready) {
   await page.getByLabel('Password').fill(ready.staff.password);
   await page.locator('form button[type="submit"]').click();
   await page.getByRole('link', { name: 'Candidates' }).first().click();
-  await page.getByText('E2E Candidate').first().waitFor();
+  await page.getByText('Asha Journey').first().waitFor();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export', exact: true }).click()]);
   if (!download.suggestedFilename().endsWith('.xlsx')) throw new Error(`Export gave ${download.suggestedFilename()}`);
   await page.getByRole('link', { name: 'Results' }).first().click();

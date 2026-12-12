@@ -1,6 +1,5 @@
 import { MyProfile, ROLE_LABEL } from './pages/profile.tsx';
-import { HiringYear } from './pages/year.tsx';
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
@@ -9,12 +8,34 @@ import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
 import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
 import { ConsoleCtx, useDriveId, useYearId, type Drive, type Me, type Year } from './ctx.tsx';
-import { Audit, Colleges, Drives, Overview, Staff } from './pages/setup.tsx';
-import { Candidates } from './pages/candidates.tsx';
-import { Monitor, Papers, Questions, Sessions } from './pages/testing.tsx';
-import { Results, Shortlist } from './pages/results.tsx';
-import { Decisions, InterviewSetup, MyInterviews, Offers } from './pages/interviews.tsx';
-import { Reports } from './pages/reports.tsx';
+
+// Each page file is downloaded the first time one of its pages opens, not with the console: an interviewer never loads
+// the question bank or the hiring-year setup. A file's pages share one download (setup.tsx holds five).
+type Pages = Record<string, unknown>;
+const page = (load: () => Promise<Pages>, name: string) =>
+  lazy(async () => ({ default: (await load())[name] as ComponentType }));
+const setup = () => import('./pages/setup.tsx');
+const testing = () => import('./pages/testing.tsx');
+const results = () => import('./pages/results.tsx');
+const interviews = () => import('./pages/interviews.tsx');
+const Overview = page(setup, 'Overview');
+const Drives = page(setup, 'Drives');
+const Colleges = page(setup, 'Colleges');
+const Staff = page(setup, 'Staff');
+const Audit = page(setup, 'Audit');
+const Candidates = page(() => import('./pages/candidates.tsx'), 'Candidates');
+const Questions = page(testing, 'Questions');
+const Papers = page(testing, 'Papers');
+const Sessions = page(testing, 'Sessions');
+const Monitor = page(testing, 'Monitor');
+const Results = page(results, 'Results');
+const Shortlist = page(results, 'Shortlist');
+const InterviewSetup = page(interviews, 'InterviewSetup');
+const MyInterviews = page(interviews, 'MyInterviews');
+const Decisions = page(interviews, 'Decisions');
+const Offers = page(interviews, 'Offers');
+const Reports = page(() => import('./pages/reports.tsx'), 'Reports');
+const HiringYear = page(() => import('./pages/year.tsx'), 'HiringYear');
 
 setSessionKey('console');
 document.documentElement.classList.add('dense');
@@ -206,7 +227,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/login" element={<Login />} />
           <Route element={<Shell />}>
             <Route index element={<Home />} />
-            {NAV.map((n) => <Route key={n.to} path={`/${n.to}`} element={n.el} />)}
+            {NAV.map((n) => <Route key={n.to} path={`/${n.to}`} element={<Suspense fallback={<Loading />}>{n.el}</Suspense>} />)}
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

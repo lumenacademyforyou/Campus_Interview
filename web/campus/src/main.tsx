@@ -1,13 +1,38 @@
-import { StrictMode, useEffect } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts';
-import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
-import { DrivePage, Register, Registered, SignIn, Verify } from './pages/public.tsx';
-import { AdmitCard, Home, Interviews, Notifications, Offer, Profile, SystemCheck } from './pages/portal.tsx';
-import { PracticeList, PracticeReview, PracticeRun } from './pages/practice.tsx';
-import { Instructions, Submitted, TestRun, TestSignIn } from './pages/testday.tsx';
+import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, Loading, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+
+// Each page file is downloaded when one of its pages first opens. The test-day pages are one file, so signing in for the
+// test downloads all of it: nothing has to load while a student is answering, even if the connection drops.
+type Pages = Record<string, unknown>;
+const page = (load: () => Promise<Pages>, name: string) =>
+  lazy(async () => ({ default: (await load())[name] as ComponentType }));
+const publicPages = () => import('./pages/public.tsx');
+const portal = () => import('./pages/portal.tsx');
+const practice = () => import('./pages/practice.tsx');
+const testday = () => import('./pages/testday.tsx');
+const DrivePage = page(publicPages, 'DrivePage');
+const Register = page(publicPages, 'Register');
+const Registered = page(publicPages, 'Registered');
+const SignIn = page(publicPages, 'SignIn');
+const Verify = page(publicPages, 'Verify');
+const Home = page(portal, 'Home');
+const Profile = page(portal, 'Profile');
+const AdmitCard = page(portal, 'AdmitCard');
+const SystemCheck = page(portal, 'SystemCheck');
+const Interviews = page(portal, 'Interviews');
+const Offer = page(portal, 'Offer');
+const Notifications = page(portal, 'Notifications');
+const PracticeList = page(practice, 'PracticeList');
+const PracticeReview = page(practice, 'PracticeReview');
+const PracticeRun = page(practice, 'PracticeRun');
+const TestSignIn = page(testday, 'TestSignIn');
+const Instructions = page(testday, 'Instructions');
+const TestRun = page(testday, 'TestRun');
+const Submitted = page(testday, 'Submitted');
 
 setSessionKey('campus');
 
@@ -49,7 +74,7 @@ function Portal() {
           </div>
         </div>
       </header>
-      <main key={loc.pathname} className="mx-auto max-w-6xl animate-fade-up px-4 py-6 sm:px-5 sm:py-8"><Outlet context={{ reloadNotes: notes.reload }} /></main>
+      <main key={loc.pathname} className="mx-auto max-w-6xl animate-fade-up px-4 py-6 sm:px-5 sm:py-8"><Suspense fallback={<Loading />}><Outlet context={{ reloadNotes: notes.reload }} /></Suspense></main>
       {/* Android-style navigation bar on phones and tablets */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-elev-3 lg:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-xl grid-cols-5">
@@ -88,6 +113,7 @@ createRoot(document.getElementById('root')!).render(
     <Backdrop />
     <ToastProvider>
       <BrowserRouter basename="/campus">
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Navigate to={getToken('campus') ? '/home' : '/sign-in'} replace />} />
           <Route path="/d/:slug" element={<DrivePage />} />
@@ -113,6 +139,7 @@ createRoot(document.getElementById('root')!).render(
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </ToastProvider>
   </StrictMode>,

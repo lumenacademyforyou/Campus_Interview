@@ -24,6 +24,15 @@ export default defineConfig({
   build: {
     outDir: resolve(root, '../dist/web'),
     emptyOutDir: true,
-    rollupOptions: { input: { index: resolve(root, 'index.html'), campus: resolve(root, 'campus/index.html'), console: resolve(root, 'console/index.html') } },
+    rollupOptions: {
+      input: { index: resolve(root, 'index.html'), campus: resolve(root, 'campus/index.html'), console: resolve(root, 'console/index.html') },
+      output: {
+        // React, its DOM renderer and the router change only on an upgrade: in a chunk of their own they stay cached
+        // across releases, and an edit to the app's own code (shared/validate.ts) no longer re-downloads them.
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'react';
+        },
+      },
+    },
   },
 });
