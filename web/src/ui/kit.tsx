@@ -153,8 +153,9 @@ export const Doodle = ({ name, className }: { name: DoodleName; className?: stri
 const LOADING_LINES = ['Getting things ready ☕', 'Fetching the latest numbers 📊', 'Lining everything up ✨', 'Almost there 🚀'];
 export const Loading = ({ label }: { label?: string }) => {
   const [line] = useState(() => label ?? LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]);
+  // It fades in only after 300 ms, so a page that arrives quickly never flashes a placeholder first.
   return (
-  <div className="flex animate-fade-in flex-col gap-3 p-6" role="status" aria-label={line}>
+  <div className="flex animate-fade-in flex-col gap-3 p-6 [animation-delay:300ms]" role="status" aria-label={line}>
     <div className="flex items-center gap-3 text-sm text-muted">
       <Doodle name="loading" className="h-12 w-16" />
       {line}

@@ -227,9 +227,13 @@ body:has([aria-modal="true"], [data-drawer]) { overflow: hidden; }
 
 /* ---------- Backdrop: a blue tint and an amber glow, thin drifting waves and slow particles ---------- */
 .app-backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.bd-glow { position: absolute; border-radius: 9999px; filter: blur(80px); }
-.bd-glow-blue { width: 55vw; height: 55vw; left: -15vw; top: -20vw; background: color-mix(in oklab, var(--color-brand-500) 16%, transparent); animation: var(--animate-float); }
-.bd-glow-amber { width: 45vw; height: 45vw; right: -12vw; bottom: -18vw; background: color-mix(in oklab, var(--color-gold) 22%, transparent); animation: var(--animate-float); animation-delay: -4s; }
+/* The glows are radial gradients, not blurred discs: a CSS blur over half the screen is redrawn on every frame of the
+   drift, and on a weak phone or laptop GPU that held the first second of a page still. A gradient is drawn once and
+   the drift only moves it. */
+.bd-glow { position: absolute; }
+.bd-glow-blue { width: 55vw; height: 55vw; left: -15vw; top: -20vw; color: color-mix(in oklab, var(--color-brand-500) 16%, transparent); animation: var(--animate-float); }
+.bd-glow-amber { width: 45vw; height: 45vw; right: -12vw; bottom: -18vw; color: color-mix(in oklab, var(--color-gold) 22%, transparent); animation: var(--animate-float); animation-delay: -4s; }
+.bd-glow, .soft-glow { background: radial-gradient(closest-side, currentColor 35%, transparent); }
 .bd-particles i {
   position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 9999px;
   background: color-mix(in oklab, var(--color-brand-500) 45%, var(--color-gold)); opacity: 0;

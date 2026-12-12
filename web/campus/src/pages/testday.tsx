@@ -11,7 +11,7 @@ import type { Payload } from '../test/attemptModel.ts';
 const KEY = 'campus-test' as const;
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden p-4 sm:p-6">
-    <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 size-[28rem] rounded-full bg-teal/10 blur-3xl" />
+    <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 size-[28rem] text-teal/10 soft-glow" />
     <div className="relative w-full max-w-2xl animate-fade-up">
       <div className="mb-6 flex items-center justify-between"><Wordmark app="Test day" className="h-8" /><ThemeToggle /></div>
       {children}

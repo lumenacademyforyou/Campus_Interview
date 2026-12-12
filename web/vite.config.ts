@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
+import { preloadFirstScreen } from './firstScreen.ts';
 
 const root = resolve(import.meta.dirname);
 // Each app is its own SPA: send deep links to the app's index.html in dev.
@@ -19,7 +20,7 @@ const spaFallback = (): Plugin => ({
 
 export default defineConfig({
   root,
-  plugins: [react(), tailwindcss(), spaFallback()],
+  plugins: [react(), tailwindcss(), spaFallback(), preloadFirstScreen(root)],
   server: { port: 3005, proxy: { '/api': { target: 'http://localhost:4000', changeOrigin: false } }, fs: { allow: [resolve(root, '..')] } },
   build: {
     outDir: resolve(root, '../dist/web'),

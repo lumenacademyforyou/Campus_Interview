@@ -1,19 +1,12 @@
-import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from 'react';
+import { StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts';
+import { lazyPage as page, loadPages } from '../../src/lib/lazyPage.ts';
+import { fileFor, portal, practice, publicPages, testday } from './pageFiles.ts';
 import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, Loading, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 
-// Each page file is downloaded when one of its pages first opens. The test-day pages are one file, so signing in for the
-// test downloads all of it: nothing has to load while a student is answering, even if the connection drops.
-type Pages = Record<string, unknown>;
-const page = (load: () => Promise<Pages>, name: string) =>
-  lazy(async () => ({ default: (await load())[name] as ComponentType }));
-const publicPages = () => import('./pages/public.tsx');
-const portal = () => import('./pages/portal.tsx');
-const practice = () => import('./pages/practice.tsx');
-const testday = () => import('./pages/testday.tsx');
 const DrivePage = page(publicPages, 'DrivePage');
 const Register = page(publicPages, 'Register');
 const Registered = page(publicPages, 'Registered');
@@ -108,7 +101,8 @@ function NotFound() {
   return <div className="mx-auto max-w-md animate-fade-up p-10"><ErrorNote error="That page doesn’t exist." /><Link to="/home" className="mt-4 block font-medium text-brand-700">Go home</Link></div>;
 }
 
-createRoot(document.getElementById('root')!).render(
+// The page for the address the app opens on is loaded before the first render (pageFiles.ts).
+loadPages(fileFor(location.pathname, !!getToken('campus'))).then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Backdrop />
     <ToastProvider>
@@ -143,4 +137,4 @@ createRoot(document.getElementById('root')!).render(
       </BrowserRouter>
     </ToastProvider>
   </StrictMode>,
-);
+));

@@ -8,7 +8,7 @@ import { Button, Card, Checkbox, cx, ErrorNote, Field, Input, KV, Loading, Notic
 export const Shell = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => (
   <div className="relative min-h-full overflow-hidden">
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand-50 to-transparent" />
-    <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-96 animate-float rounded-full bg-teal/15 blur-3xl" />
+    <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-96 animate-float text-teal/15 soft-glow" />
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/75 backdrop-blur-xl">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-1">

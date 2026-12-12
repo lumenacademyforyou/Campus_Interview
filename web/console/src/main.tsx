@@ -1,9 +1,10 @@
 import { MyProfile, ROLE_LABEL } from './pages/profile.tsx';
-import { lazy, StrictMode, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '../../src/index.css';
 import { api, getToken, setSessionKey, setToken, useAction, useApi } from '../../src/lib/api.ts';
+import { lazyPage as page, loadPages } from '../../src/lib/lazyPage.ts';
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
 import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
@@ -11,9 +12,6 @@ import { ConsoleCtx, useDriveId, useYearId, type Drive, type Me, type Year } fro
 
 // Each page file is downloaded the first time one of its pages opens, not with the console: an interviewer never loads
 // the question bank or the hiring-year setup. A file's pages share one download (setup.tsx holds five).
-type Pages = Record<string, unknown>;
-const page = (load: () => Promise<Pages>, name: string) =>
-  lazy(async () => ({ default: (await load())[name] as ComponentType }));
 const setup = () => import('./pages/setup.tsx');
 const testing = () => import('./pages/testing.tsx');
 const results = () => import('./pages/results.tsx');
@@ -39,6 +37,8 @@ const HiringYear = page(() => import('./pages/year.tsx'), 'HiringYear');
 
 setSessionKey('console');
 document.documentElement.classList.add('dense');
+// Signed-in staff land on the overview: load its file now, while the console asks who they are, so it opens whole.
+if (getToken()) void loadPages(setup);
 
 const NAV: { to: string; icon: string; label: string; perms: string[]; el: React.ReactNode; group: string }[] = [
   { to: 'overview', icon: 'dashboard', label: 'Overview', perms: ['campus:manage', 'campus-result:read'], el: <Overview />, group: 'Drive' },
@@ -76,8 +76,8 @@ function Login() {
     <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-navy-gradient p-12 text-on-navy lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden className="grid-dots absolute inset-0" />
-        <div aria-hidden className="absolute -left-24 -top-24 size-96 animate-float rounded-full bg-teal/25 blur-3xl" />
-        <div aria-hidden className="absolute -bottom-32 right-0 size-[28rem] animate-float rounded-full bg-brand-600/30 blur-3xl [animation-delay:-4s]" />
+        <div aria-hidden className="absolute -left-24 -top-24 size-96 animate-float text-teal/25 soft-glow" />
+        <div aria-hidden className="absolute -bottom-32 right-0 size-[28rem] animate-float text-brand-600/30 soft-glow [animation-delay:-4s]" />
         <div className="relative animate-fade-up"><Wordmark on="dark" app="Campus" className="h-10" /></div>
         <div className="relative max-w-md animate-fade-up [animation-delay:120ms]">
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hire the right graduates, <span className="text-gold">fairly and fast.</span></h1>
