@@ -47,7 +47,7 @@ function Portal() {
     <div className="min-h-full pb-24 lg:pb-0">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-5">
-          <Link to="/home" className="mr-2 shrink-0"><Wordmark app="Campus" className="h-7" /></Link>
+          <Link to="/home" className="mr-2 shrink-0"><Wordmark app="Campus" className="h-9" /></Link>
           <HistoryNav className="mr-1" />
           <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {TABS.map((t) => (

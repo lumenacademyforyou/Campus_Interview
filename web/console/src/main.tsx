@@ -78,7 +78,7 @@ function Login() {
         <div aria-hidden className="grid-dots absolute inset-0" />
         <div aria-hidden className="absolute -left-24 -top-24 size-96 animate-float text-teal/25 soft-glow" />
         <div aria-hidden className="absolute -bottom-32 right-0 size-[28rem] animate-float text-brand-600/30 soft-glow [animation-delay:-4s]" />
-        <div className="relative animate-fade-up"><Wordmark on="dark" app="Campus" className="h-10" /></div>
+        <div className="relative animate-fade-up"><Wordmark on="dark" app="Campus" className="h-13" /></div>
         <div className="relative max-w-md animate-fade-up [animation-delay:120ms]">
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hire the right graduates, <span className="text-gold">fairly and fast.</span></h1>
           <p className="mt-4 text-on-navy-soft">Drives, proctored tests, interviews and offers in one console, from the first registration to the last signed letter.</p>
@@ -93,7 +93,7 @@ function Login() {
       <div className="relative flex items-center justify-center p-6">
         <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="w-full max-w-sm animate-fade-up">
-          <div className="mb-8 lg:hidden"><Wordmark app="Campus" className="h-9" /></div>
+          <div className="mb-8 lg:hidden"><Wordmark app="Campus" className="h-12" /></div>
           <h2 className="text-3xl font-semibold tracking-tight">Welcome back</h2>
           <p className="mt-1 text-sm text-muted">Sign in to the recruitment console.</p>
           <form className="mt-8 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!errs.email && !errs.password) login.run(); }} noValidate>
@@ -142,7 +142,7 @@ function Shell() {
     <>
       <div className="flex items-center justify-between px-5 pb-3 pt-4">
         <div className="min-w-0">
-          <Wordmark on="dark" app="Campus" className="h-7" />
+          <Wordmark on="dark" app="Campus" className="h-9" />
           <div className="mt-1 truncate text-xs text-on-navy-soft">{me.data.tenant.name} · Recruitment console</div>
         </div>
         <IconButton icon="close" label="Close menu" onClick={() => setNavOpen(false)} className="text-on-navy hover:bg-white/10 lg:hidden" />

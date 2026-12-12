@@ -14,15 +14,17 @@ export const Icon = ({ name, fill, className }: { name: string; fill?: boolean; 
 );
 
 /**
- * The Scored wordmark as the brand kit draws it, never typeset. `on="auto"` draws both cuts and index.css shows the one
+ * The Scored wordmark as the brand kit draws it, never typeset, with TECHNOLOGIES set under the word in the artwork (the
+ * company's name, Scored Technologies; 406 x 149, so a height is a third more than the word alone). `on="auto"` draws both cuts and index.css shows the one
  * that suits the theme; `on="dark"` is for the navy menu and hero, which stay navy in both themes. `app` names the
- * product beside the logo, as a label and not as part of it.
+ * product beside the logo, as a label and not as part of it; phones drop it, as the bar has no room for it beside the
+ * back and forward arrows.
  */
-export function Wordmark({ on = 'auto', app, className = 'h-7' }: { on?: 'light' | 'dark' | 'auto'; app?: string; className?: string }) {
+export function Wordmark({ on = 'auto', app, className = 'h-9' }: { on?: 'light' | 'dark' | 'auto'; app?: string; className?: string }) {
   const cut = (c: 'light' | 'dark') => (
-    <span className="items-end gap-2" data-wordmark={c}>
-      <img src={c === 'dark' ? '/brand/scored-wordmark-reversed.png' : '/brand/scored-wordmark.png'} alt={app ? `Scored ${app}` : 'Scored'} className={cx('w-auto max-w-none', className)} />
-      {app && <span aria-hidden className={cx('pb-[0.15em] text-[0.68rem] font-semibold uppercase tracking-[0.18em]', c === 'dark' ? 'text-on-navy-soft' : 'text-muted')}>{app}</span>}
+    <span className="items-center gap-2" data-wordmark={c}>
+      <img src={c === 'dark' ? '/brand/scored-wordmark-reversed.png' : '/brand/scored-wordmark.png'} alt={app ? `Scored Technologies ${app}` : 'Scored Technologies'} className={cx('w-auto max-w-none', className)} />
+      {app && <span aria-hidden className={cx('hidden pb-[0.6em] text-[0.68rem] sm:inline font-semibold uppercase tracking-[0.18em]', c === 'dark' ? 'text-on-navy-soft' : 'text-muted')}>{app}</span>}
     </span>
   );
   return on === 'auto' ? <span className="inline-flex" data-wordmark-pair>{cut('light')}{cut('dark')}</span>
@@ -75,7 +77,7 @@ export function Button({ variant = 'primary', size = 'md', busy, icon, className
     <button
       {...rest}
       disabled={rest.disabled || busy}
-      className={cx('inline-flex select-none items-center justify-center gap-2 rounded-full font-medium tracking-[0.01em] transition-[background-color,box-shadow,transform,border-color] duration-200 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100',
+      className={cx('inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[0.01em] transition-[background-color,box-shadow,transform,border-color] duration-200 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100',
         size === 'sm' ? 'h-8 px-3.5 text-[13px]' : size === 'lg' ? 'h-12 px-7 text-base' : 'h-10 px-5 text-sm', VARIANT[variant], className)}
     >
       {busy ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : icon && <Icon name={icon} className="text-[1.15em]" />}

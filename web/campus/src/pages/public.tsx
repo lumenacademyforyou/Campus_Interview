@@ -12,10 +12,10 @@ export const Shell = ({ children, narrow }: { children: React.ReactNode; narrow?
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/75 backdrop-blur-xl">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-1">
-          <a href="/" className="shrink-0"><Wordmark app="Campus" className="h-7" /></a>
+          <a href="/" className="shrink-0"><Wordmark app="Campus" className="h-9" /></a>
           <HistoryNav className="ml-1" />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <a href="/console/login" className="hidden rounded-full px-3 py-1.5 text-sm text-ink-soft hover:bg-sunken sm:inline">Staff sign-in</a>
           <ThemeToggle />
           <Link to="/sign-in"><Button size="sm" variant="tonal" icon="login">Sign in</Button></Link>
