@@ -8,6 +8,7 @@ import { lazyPage as page, loadPages } from '../../src/lib/lazyPage.ts';
 import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
 import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
+import { PageError } from '../../src/ui/PageError.tsx';
 import { ConsoleCtx, useDriveId, useYearId, type Drive, type Me, type Year } from './ctx.tsx';
 
 // Each page file is downloaded the first time one of its pages opens, not with the console: an interviewer never loads
@@ -223,14 +224,17 @@ createRoot(document.getElementById('root')!).render(
     <Backdrop />
     <ToastProvider>
       <BrowserRouter basename="/console">
+        {/* Each page has its own boundary inside the shell; this one catches the shell and the sign-in page. */}
+        <PageError>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route element={<Shell />}>
             <Route index element={<Home />} />
-            {NAV.map((n) => <Route key={n.to} path={`/${n.to}`} element={<Suspense fallback={<Loading />}>{n.el}</Suspense>} />)}
+            {NAV.map((n) => <Route key={n.to} path={`/${n.to}`} element={<PageError key={n.to}><Suspense fallback={<Loading />}>{n.el}</Suspense></PageError>} />)}
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </PageError>
       </BrowserRouter>
     </ToastProvider>
   </StrictMode>,

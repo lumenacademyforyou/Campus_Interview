@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Page } from 'playwright';
+import { chromium, type Page, type Route } from 'playwright';
 
 type Ready = { port: number; code: string; candidate: { candidateId: string; dob: string; name: string }; staff: { email: string; password: string } };
 
@@ -54,6 +54,7 @@ async function main() {
     console.log(`Journey against ${base}`);
     await run('a student registers with an SMS code and gets a Candidate ID', () => register(page, base, dataDir));
     await run('they sign in to the portal with their mobile', () => portal(page, base));
+    await run('a page whose file drops once still opens; one that keeps failing offers a reload', () => droppedDownloads(page, base));
     await run('a scheduled candidate signs in on test day, answers and submits', () => testDay(page, base, ready));
     await run('staff sign in, find the new candidate and export the list as Excel', () => consoleCheck(page, base, ready));
     if (problems.length) throw new Error(`The browser reported errors:\n  ${problems.join('\n  ')}`);
@@ -130,6 +131,38 @@ async function portal(page: Page, base: string) {
   await page.waitForURL(/\/campus\/home/);
   await page.getByRole('heading', { name: 'Hello, Asha' }).waitFor();
   await page.getByText('Your progress').waitFor();
+}
+
+// Each in a tab of its own (the same signed-in browser), so the failures it causes on purpose are not counted as the
+// journey's errors, and each tab downloads the practice file afresh.
+async function droppedDownloads(page: Page, base: string) {
+  const practiceFile = '**/assets/practice-*.js';
+  const openPractice = async (tab: Page) => {
+    await tab.goto(`${base}/campus/home`);
+    await tab.getByRole('heading', { name: 'Hello, Asha' }).waitFor();
+    await tab.getByRole('link', { name: 'Practice', exact: true }).first().click();
+  };
+
+  // A dropped connection: the file is asked for again and the page opens.
+  const flaky = await page.context().newPage();
+  let asked = 0;
+  await flaky.route(practiceFile, (r) => (asked++ === 0 ? r.abort('internetdisconnected') : r.continue()));
+  await openPractice(flaky);
+  await flaky.getByRole('heading', { name: 'Practice test' }).waitFor();
+  if (asked < 2) throw new Error(`The practice file was asked for ${asked} time(s)`);
+  await flaky.close();
+
+  // A file that never arrives: the page says so with a reload, the header stays usable, and the reload opens the page.
+  const failing = await page.context().newPage();
+  const drop = (r: Route) => r.abort('internetdisconnected');
+  await failing.route(practiceFile, drop);
+  await openPractice(failing);
+  await failing.getByRole('alert').filter({ hasText: 'This page couldn’t be downloaded' }).waitFor({ timeout: 15_000 });
+  if (!(await failing.getByRole('link', { name: 'Home', exact: true }).first().isVisible())) throw new Error('The header went with the page');
+  await failing.unroute(practiceFile, drop);
+  await failing.getByRole('button', { name: 'Reload page' }).click();
+  await failing.getByRole('heading', { name: 'Practice test' }).waitFor();
+  await failing.close();
 }
 
 async function testDay(page: Page, base: string, ready: Ready) {

@@ -6,6 +6,7 @@ import { getToken, setSessionKey, setToken, useApi } from '../../src/lib/api.ts'
 import { lazyPage as page, loadPages } from '../../src/lib/lazyPage.ts';
 import { fileFor, portal, practice, publicPages, testday } from './pageFiles.ts';
 import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, Loading, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
+import { PageError } from '../../src/ui/PageError.tsx';
 
 const DrivePage = page(publicPages, 'DrivePage');
 const Register = page(publicPages, 'Register');
@@ -67,7 +68,7 @@ function Portal() {
           </div>
         </div>
       </header>
-      <main key={loc.pathname} className="mx-auto max-w-6xl animate-fade-up px-4 py-6 sm:px-5 sm:py-8"><Suspense fallback={<Loading />}><Outlet context={{ reloadNotes: notes.reload }} /></Suspense></main>
+      <main key={loc.pathname} className="mx-auto max-w-6xl animate-fade-up px-4 py-6 sm:px-5 sm:py-8"><PageError><Suspense fallback={<Loading />}><Outlet context={{ reloadNotes: notes.reload }} /></Suspense></PageError></main>
       {/* Android-style navigation bar on phones and tablets */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-elev-3 lg:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-xl grid-cols-5">
@@ -107,6 +108,8 @@ loadPages(fileFor(location.pathname, !!getToken('campus'))).then(() => createRoo
     <Backdrop />
     <ToastProvider>
       <BrowserRouter basename="/campus">
+        {/* The pages outside the portal (registration, test day) have no header to keep, so they share this one. */}
+        <PageError>
         <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Navigate to={getToken('campus') ? '/home' : '/sign-in'} replace />} />
@@ -134,6 +137,7 @@ loadPages(fileFor(location.pathname, !!getToken('campus'))).then(() => createRoo
           <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
+        </PageError>
       </BrowserRouter>
     </ToastProvider>
   </StrictMode>,
