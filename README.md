@@ -65,6 +65,10 @@ The server refuses to start in production without a strong `APP_SECRET` and an `
 | `DEMO_SEED` | off in production | `on` creates the demo organisation in an empty database |
 | `BACKUP_DAYS` | `14` | Embedded database only: nightly copies kept; `0` turns backups off |
 | `BACKUP_DIR` | `DATA_DIR/backups` | Where those copies go |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none (off) | Metrics, traces and logs over OTLP, e.g. Grafana Cloud's OTLP gateway. Off and free until set. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | none | The endpoint's token, e.g. `Authorization=Basic …`. A secret: set it in the host's environment, never in a file in git. |
+| `OTEL_TRACES_SAMPLER_ARG` | `0.1` | Share of requests traced (0 to 1) |
+| `APP_VERSION`, `DEPLOY_ENV` | none, `production` | The release and environment the dashboards show beside the numbers |
 
 How it behaves in production:
 
@@ -76,6 +80,7 @@ How it behaves in production:
 - **Shutdown:** on `SIGTERM` the server stops taking requests, lets running ones and jobs finish (up to 10 s) and closes the database, so the embedded one is flushed to disk.
 - **Several processes or servers.** With `DATABASE_URL`, run `WEB_CONCURRENCY` processes per machine and as many machines as needed behind a load balancer. Live monitor events cross between them through Postgres NOTIFY. Each scheduled job runs in one process at a time (a Postgres advisory lock); the message sender runs everywhere. A process that crashes is replaced by the primary. Two things stay per machine: uploads (`DATA_DIR/uploads`, so give every machine the same shared volume) and the sign-in rate limits (each process counts its own).
 - **Crashes:** an uncaught exception is logged and the process exits to be restarted clean, rather than serving in an unknown state.
+- **Observability:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, each process pushes request durations by declared route (never a URL, id or query), database statement timings, memory, CPU and event-loop delay, traces with each statement as a child span, and its JSON log lines carrying their trace (without the IP). The browsers send their Core Web Vitals to `POST /api/vitals`, counted by app and phone or desktop. The `campus-api` alerts, SLOs and dashboard are in the school management repository (`ops/observability`). Code: `server/src/telemetry.ts`, `server/src/otel.ts`.
 
 In production OTPs are never shown on screen or written to the log.
 
@@ -83,7 +88,7 @@ In production OTPs are never shown on screen or written to the log.
 
 ```sh
 npm run typecheck
-npm test                      # 58 tests, embedded database
+npm test                      # unit and API tests, embedded database
 DATABASE_URL=postgres://… npm test   # the same against Postgres (an empty database)
 npm run e2e                   # builds, then the whole journey in Chromium
 npm run loadtest              # 200 candidates on one session, through the real server

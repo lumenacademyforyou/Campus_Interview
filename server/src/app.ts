@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { authenticate, errorHandler, loadTenants } from './http.ts';
 import { analyzeDb, assertRlsEnforced, openDb, pingDb } from './db.ts';
 import { config } from './config.ts';
+import { telemetry } from './otel.ts';
+import { vitalsRouter } from './routes/vitals.ts';
 import { r as publicRoutes } from './routes/public.ts';
 import { r as deliveryRoutes } from './routes/delivery.ts';
 import { r as candidateRoutes } from './routes/candidate.ts';
@@ -26,6 +28,8 @@ export async function createApp(dbDir = config.dbDir) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // First, so a request's duration and trace cover everything after it, under the route it matched (never its URL).
+  app.use(telemetry.middleware());
   app.use(securityHeaders);
   app.use(requestLog);
   // A test's start payload is ~60 KB of JSON and a lab shares one uplink: gzip makes it a fifth of that. The event
@@ -47,6 +51,8 @@ export async function createApp(dbDir = config.dbDir) {
     }
   });
 
+  // Real visitors' Core Web Vitals, before sign-in so the sign-in pages are measured too (routes/vitals.ts).
+  app.use('/api', vitalsRouter(telemetry));
   app.use('/api', express.json({ limit: '4mb' }), authenticate);
   for (const r of [publicRoutes, deliveryRoutes, candidateRoutes, setupRoutes, yearRoutes, testingRoutes, interviewRoutes, reportRoutes]) app.use('/api', r);
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'No such endpoint' } }));
@@ -97,6 +103,8 @@ function requestLog(req: express.Request, res: express.Response, next: express.N
   res.setHeader('X-Request-Id', id);
   if (!req.path.startsWith('/api/') || req.path === '/api/health') return next();
   const start = process.hrtime.bigint();
+  // Read now, inside the request's trace: by the time the response finishes, that context is gone.
+  const traced = telemetry.logFields();
   // Server-Timing: the server's own share of the response time, so a slow page can be told apart from a slow network.
   const writeHead = res.writeHead;
   res.writeHead = function (this: express.Response, ...args: any[]) {
@@ -107,7 +115,12 @@ function requestLog(req: express.Request, res: express.Response, next: express.N
   const path = req.originalUrl.split('?')[0];
   res.on('finish', () => {
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    const line = { t: new Date().toISOString(), id, method: req.method, path, status: res.statusCode, ms: Math.round(ms), ip: req.ip, tenant: req.p?.tenantId, user: req.p?.userId };
+    const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 || ms > 1000 ? 'warn' : 'info';
+    const line = { t: new Date().toISOString(), level, msg: `${req.method} ${path} ${res.statusCode}`, id, method: req.method, path, status: res.statusCode, ms: Math.round(ms), ip: req.ip, tenant: req.p?.tenantId, user: req.p?.userId, ...traced };
+    // With OTLP logs on, the line also goes to Grafana, carrying its trace (telemetry.ts); otherwise this does nothing.
+    // The address stays on this machine's own log; what leaves it for Grafana carries no IP.
+    const { ip: _ip, ...shipped } = line;
+    telemetry.forwardLog(JSON.stringify(shipped));
     if (process.env.VITEST) return;
     if (config.production) console.log(JSON.stringify(line));
     else if (res.statusCode >= 400 || ms > 500) console.log(`${req.method} ${path} ${res.statusCode} ${Math.round(ms)}ms`);

@@ -363,8 +363,8 @@ export function SignIn() {
           )}
           <ErrorNote error={request.error ?? verify.error} />
           <Button type="submit" size="lg" busy={request.busy || verify.busy}>{sent ? 'Sign in' : 'Send code'}</Button>
-          <p className="text-center text-sm text-muted">Taking the test today? <Link to="/test" className="text-brand-700">Test-day sign-in</Link></p>
-          <p className="text-center text-sm text-muted">New here? Register from your <Link to="/d/campus-2027" className="text-brand-700">drive page</Link> · Staff? <a href="/console/login" className="text-brand-700">Console sign-in</a></p>
+          <p className="text-center text-sm text-muted">Taking the test today? <Link to="/test" className="text-brand-700 underline underline-offset-2">Test-day sign-in</Link></p>
+          <p className="text-center text-sm text-muted">New here? Register from your <Link to="/d/campus-2027" className="text-brand-700 underline underline-offset-2">drive page</Link> · Staff? <a href="/console/login" className="text-brand-700 underline underline-offset-2">Console sign-in</a></p>
         </form>
       </Card>
     </Shell>

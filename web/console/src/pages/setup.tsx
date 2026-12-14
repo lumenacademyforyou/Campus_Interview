@@ -33,7 +33,7 @@ export function Overview() {
   const tiles: [string, number, string][] = [['Registered', total, 'how_to_reg'], ['Eligible', s.eligible ?? 0, 'verified'], ['Scheduled', s.scheduled ?? 0, 'event_available'], ['Tested', s.tested ?? 0, 'quiz'], ['Shortlisted', (s.shortlisted ?? 0) + (s.interviewing ?? 0), 'checklist'], ['Selected', s.selected ?? 0, 'task_alt'], ['Offered', s.offered ?? 0, 'send'], ['Accepted', s.accepted ?? 0, 'workspace_premium']];
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={drive.name} sub={<>{DRIVE_STATUS_LABEL[drive.status]} · <a className="text-brand-700" href={`/campus/d/${drive.slug}`} target="_blank" rel="noreferrer">Public page</a></>} actions={<Button variant="secondary" onClick={reload}>Refresh</Button>} />
+      <PageHeader title={drive.name} sub={<>{DRIVE_STATUS_LABEL[drive.status]} · <a className="text-brand-700 underline underline-offset-2" href={`/campus/d/${drive.slug}`} target="_blank" rel="noreferrer">Public page</a></>} actions={<Button variant="secondary" onClick={reload}>Refresh</Button>} />
       {data.alerts.length > 0 && <div className="flex flex-col gap-2">{data.alerts.map((a: any, i: number) => <Notice key={i} tone={a.tone}>{a.text}</Notice>)}</div>}
       <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-4">{tiles.map(([l, v, i]) => <StatTile key={l} label={l} value={v} icon={i} tone={l === 'Accepted' && v > 0 ? 'green' : undefined} />)}</div>
       <Card title="All stages" pad={false}>

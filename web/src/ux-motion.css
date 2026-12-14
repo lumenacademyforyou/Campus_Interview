@@ -1,0 +1,126 @@
+/*
+ * The Scored motion layer: ten UI/UX habits, written once and shared by every Scored app (uxMotion.ts wires the ones
+ * that need script). Each is quiet, fast and skipped entirely under prefers-reduced-motion.
+ *
+ *  1. Pulse to confirm      a ring and a small bounce when a choice turns on ([data-ux-pulse], checkboxes, radios)
+ *  2. Expand the same element  a disclosure grows in place instead of jumping (<details>, [data-ux-collapse])
+ *  3. Crossfade icons          an icon that changes fades and grows into the new one instead of snapping (Campus
+ *                              leaves out the other apps' blur: it draws no CSS blur at all, web/src/graphics.test.ts)
+ *  4. Rubber band past the edge  a strip dragged past its end stretches and springs back ([data-ux-rubber])
+ *  5. Reveal with masks     a section below the fold wipes in as it is scrolled to ([data-reveal])
+ *  6. Stage the focus       an open dialog blurs and dims what is behind it, and settles in from slightly smaller
+ *  7. Fitts's law           small icon buttons get a 44 px touch target without growing ([data-ux-hit])
+ *  8. Hick's law            one emphasised action per screen: a convention the kits already follow
+ *  9. Doherty threshold     every press answers in under 400 ms: pressed state at once, the next screen fetched on intent
+ */
+:root {
+  --ux-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ux-pulse-color: color-mix(in srgb, currentColor 35%, transparent);
+  interpolate-size: allow-keywords;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Pulse to confirm */
+  .ux-pulse {
+    animation: ux-pulse 460ms var(--ux-ease-out);
+  }
+  @keyframes ux-pulse {
+    0% { box-shadow: 0 0 0 0 var(--ux-pulse-color); transform: scale(1); }
+    35% { transform: scale(1.04); }
+    100% { box-shadow: 0 0 0 10px transparent; transform: scale(1); }
+  }
+
+  /* 2. Expand the same element */
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size 280ms var(--ux-ease-out), content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  [data-ux-collapse] {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 280ms var(--ux-ease-out);
+  }
+  [data-ux-collapse][data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+
+  /* 3. Crossfade icons (no blur in Campus, see the note above) */
+  .ux-swap-in {
+    animation: ux-swap-in 240ms var(--ux-ease-out);
+  }
+  @keyframes ux-swap-in {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* 4. Rubber band: the spring back after release (uxMotion.ts moves the strip's children while dragging) */
+  [data-ux-rubber].ux-rubber-release > * {
+    transition: translate 420ms var(--ux-ease-spring);
+  }
+
+  /* 5. Reveal with masks: armed only once uxMotion.ts has shown what was already on screen, so nothing above the
+     fold is ever hidden, and nothing is hidden at all without script. */
+  html.ux-reveal-armed [data-reveal]:not(.is-revealed) {
+    mask-image: linear-gradient(to bottom, black 40%, transparent 60%);
+    mask-size: 100% 250%;
+    mask-position: 0 100%;
+  }
+  html.ux-reveal-armed [data-reveal].is-revealed {
+    mask-image: linear-gradient(to bottom, black 40%, transparent 60%);
+    mask-size: 100% 250%;
+    mask-position: 0 0;
+    transition: mask-position 700ms var(--ux-ease-out);
+  }
+
+  /* 6. Stage the focus */
+  .ux-stage-panel {
+    animation: ux-stage-in 260ms var(--ux-ease-out);
+  }
+  @keyframes ux-stage-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* 6. Stage the focus: the blur behind a dialog helps even without motion. */
+.ux-stage-backdrop {
+  backdrop-filter: blur(6px) saturate(0.85);
+  -webkit-backdrop-filter: blur(6px) saturate(0.85);
+}
+
+/* 2. The collapsed side of [data-ux-collapse], also without motion. */
+[data-ux-collapse] > * {
+  min-height: 0;
+  overflow: hidden;
+  transition: visibility 280ms;
+}
+[data-ux-collapse]:not([data-open="true"]) > * {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ux-collapse]:not([data-open="true"]) {
+    display: none;
+  }
+}
+
+/* 4. The strip's own overscroll (a bounce, a glow, swipe-back) would fight the rubber band. */
+[data-ux-rubber] {
+  overscroll-behavior-x: none;
+}
+
+/* 7. Fitts's law: a 44 px target on touch screens, drawn no larger. */
+@media (pointer: coarse) {
+  [data-ux-hit] {
+    position: relative;
+  }
+  [data-ux-hit]::after {
+    content: "";
+    position: absolute;
+    inset: max(-6px, calc((44px - 100%) / -2));
+  }
+}

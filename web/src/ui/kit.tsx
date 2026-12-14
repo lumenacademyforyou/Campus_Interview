@@ -33,7 +33,8 @@ export function Wordmark({ on = 'auto', app, className = 'h-9' }: { on?: 'light'
 
 export function IconButton({ icon, label, className, badge, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: string; label: string; badge?: number }) {
   return (
-    <button type="button" aria-label={label} title={label} {...rest}
+    // 40 px drawn, 44 px to a finger (data-ux-hit, ux-motion.css): Fitts's law without a bigger button.
+    <button type="button" aria-label={label} title={label} data-ux-hit="" {...rest}
       className={cx('relative inline-flex size-10 items-center justify-center rounded-full text-ink-soft transition-[background-color,transform] duration-200 hover:bg-sunken active:scale-90', className)}>
       <Icon name={icon} className="text-[22px]" />
       {!!badge && <span className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-4 text-navy">{badge}</span>}
@@ -270,7 +271,7 @@ export function Drawer({ open, onClose, title, children, footer }: { open: boole
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+    <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist" data-ux-rubber="">
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={t.id === value} onClick={() => onChange(t.id)}
           className={cx('relative whitespace-nowrap rounded-t-lg px-4 py-2.5 text-sm font-medium transition-colors', t.id === value ? 'text-brand-700' : 'text-muted hover:bg-sunken hover:text-ink')}>

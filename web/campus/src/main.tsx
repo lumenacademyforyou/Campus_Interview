@@ -7,6 +7,7 @@ import { lazyPage as page, loadPages } from '../../src/lib/lazyPage.ts';
 import { fileFor, portal, practice, publicPages, testday } from './pageFiles.ts';
 import { Backdrop, cx, ErrorNote, HistoryNav, Icon, IconButton, Loading, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { PageError } from '../../src/ui/PageError.tsx';
+import { initUxMotion, onIntent } from '../../src/lib/uxMotion.ts';
 
 const DrivePage = page(publicPages, 'DrivePage');
 const Register = page(publicPages, 'Register');
@@ -52,7 +53,7 @@ function Portal() {
           <HistoryNav className="mr-1" />
           <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {TABS.map((t) => (
-              <NavLink key={t.to} to={t.to} className={({ isActive }) => cx('flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken')}>
+              <NavLink key={t.to} to={t.to} data-prefetch={t.to} className={({ isActive }) => cx('flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200', isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-sunken')}>
                 {({ isActive }) => <><Icon name={t.icon} fill={isActive} className="text-[20px]" />{t.label}</>}
               </NavLink>
             ))}
@@ -73,7 +74,7 @@ function Portal() {
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-elev-3 lg:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-xl grid-cols-5">
           {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} className="group flex flex-col items-center gap-1 pb-3 pt-2.5 text-[11px] font-medium">
+            <NavLink key={t.to} to={t.to} data-prefetch={t.to} className="group flex flex-col items-center gap-1 pb-3 pt-2.5 text-[11px] font-medium">
               {({ isActive }) => (
                 <>
                   <span className={cx('flex h-8 w-16 items-center justify-center rounded-full transition-all duration-300 ease-[var(--ease-emphasized)]', isActive ? 'bg-brand-100 text-brand-700' : 'w-10 text-ink-soft group-hover:bg-sunken')}>
@@ -101,6 +102,15 @@ const TABS = [
 function NotFound() {
   return <div className="mx-auto max-w-md animate-fade-up p-10"><ErrorNote error="That page doesn’t exist." /><Link to="/home" className="mt-4 block font-medium text-brand-700">Go home</Link></div>;
 }
+
+// The motion layer the apps share (ux-motion.css): a toggle pulses as it turns on, an icon that changes crossfades, a
+// tab strip dragged past its end springs back. A tab's page file starts downloading when a finger or pointer reaches
+// for it, so the tap opens it whole.
+initUxMotion({ icons: '.icon' });
+for (const t of TABS) onIntent(t.to, () => loadPages(fileFor(t.to, true)));
+// Real visitors' Core Web Vitals (lib/webVitals.ts), only from a real build: its own small chunk, loaded after the first
+// render so it never delays it. The library reads the browser's buffered timings, so nothing is missed by waiting.
+if (import.meta.env.PROD) void import('../../src/lib/webVitals.ts').then((v) => v.reportWebVitals('/api/vitals'));
 
 // The page for the address the app opens on is loaded before the first render (pageFiles.ts).
 loadPages(fileFor(location.pathname, !!getToken('campus'))).then(() => createRoot(document.getElementById('root')!).render(

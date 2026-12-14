@@ -9,6 +9,8 @@ import { DRIVE_STATUS_LABEL } from '../../src/lib/format.ts';
 import { Backdrop, Avatar, Button, cx, ErrorNote, Field, HistoryNav, Icon, IconButton, Input, Loading, Notice, Select, ThemeToggle, ToastProvider, Wordmark } from '../../src/ui/kit.tsx';
 import { check } from '../../../shared/validate.ts';
 import { PageError } from '../../src/ui/PageError.tsx';
+import { initUxMotion, onIntent } from '../../src/lib/uxMotion.ts';
+import type { PageFile } from '../../src/lib/lazyPage.ts';
 import { ConsoleCtx, useDriveId, useYearId, type Drive, type Me, type Year } from './ctx.tsx';
 
 // Each page file is downloaded the first time one of its pages opens, not with the console: an interviewer never loads
@@ -17,12 +19,15 @@ const setup = () => import('./pages/setup.tsx');
 const testing = () => import('./pages/testing.tsx');
 const results = () => import('./pages/results.tsx');
 const interviews = () => import('./pages/interviews.tsx');
+const candidates = () => import('./pages/candidates.tsx');
+const reports = () => import('./pages/reports.tsx');
+const year = () => import('./pages/year.tsx');
 const Overview = page(setup, 'Overview');
 const Drives = page(setup, 'Drives');
 const Colleges = page(setup, 'Colleges');
 const Staff = page(setup, 'Staff');
 const Audit = page(setup, 'Audit');
-const Candidates = page(() => import('./pages/candidates.tsx'), 'Candidates');
+const Candidates = page(candidates, 'Candidates');
 const Questions = page(testing, 'Questions');
 const Papers = page(testing, 'Papers');
 const Sessions = page(testing, 'Sessions');
@@ -33,8 +38,8 @@ const InterviewSetup = page(interviews, 'InterviewSetup');
 const MyInterviews = page(interviews, 'MyInterviews');
 const Decisions = page(interviews, 'Decisions');
 const Offers = page(interviews, 'Offers');
-const Reports = page(() => import('./pages/reports.tsx'), 'Reports');
-const HiringYear = page(() => import('./pages/year.tsx'), 'HiringYear');
+const Reports = page(reports, 'Reports');
+const HiringYear = page(year, 'HiringYear');
 
 setSessionKey('console');
 document.documentElement.classList.add('dense');
@@ -74,7 +79,7 @@ function Login() {
     nav('/');
   });
   return (
-    <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
+    <main className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-navy-gradient p-12 text-on-navy lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden className="grid-dots absolute inset-0" />
         <div aria-hidden className="absolute -left-24 -top-24 size-96 animate-float text-teal/25 soft-glow" />
@@ -107,7 +112,7 @@ function Login() {
           {import.meta.env.DEV && <p className="mt-6 rounded-xl bg-sunken px-3 py-2 text-center text-xs text-muted">Demo: admin@scored.test / Campus@2027</p>}
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -153,7 +158,7 @@ function Shell() {
           <div key={g} className="mb-1.5">
             <div className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold/80">{g}</div>
             {items.filter((n) => n.group === g).map((n) => (
-              <NavLink key={n.to} to={`/${n.to}`} onClick={() => setNavOpen(false)}
+              <NavLink key={n.to} to={`/${n.to}`} data-prefetch={n.to} onClick={() => setNavOpen(false)}
                 className={({ isActive }) => cx('group flex items-center gap-3 rounded-full px-3 py-1.5 text-sm transition-all duration-200',
                   isActive ? 'bg-white/15 font-semibold text-white' : 'text-on-navy-soft hover:bg-white/8 hover:text-white')}>
                 {({ isActive }) => <><Icon name={n.icon} fill={isActive} className="text-[20px] transition-transform duration-200 group-hover:scale-110" />{n.label}</>}
@@ -218,6 +223,19 @@ function Home() {
   const first = permsOk.find((n) => n.perms.some((p) => me.data!.permissions.includes(p)));
   return <Navigate to={first ? `/${first.to}` : '/login'} replace />;
 }
+
+// The motion layer the apps share (ux-motion.css), and each menu entry's page file downloading as the pointer reaches
+// for it, so the click opens the page whole.
+initUxMotion({ icons: '.icon' });
+const FILE_OF: Record<string, PageFile> = {
+  overview: setup, drives: setup, colleges: setup, staff: setup, audit: setup, candidates,
+  questions: testing, papers: testing, sessions: testing, monitor: testing, results, shortlist: results,
+  interviews, 'my-interviews': interviews, decisions: interviews, offers: interviews, reports, year,
+};
+for (const [to, file] of Object.entries(FILE_OF)) onIntent(to, () => loadPages(file));
+// Real visitors' Core Web Vitals (lib/webVitals.ts), only from a real build: its own small chunk, loaded after the first
+// render so it never delays it. The library reads the browser's buffered timings, so nothing is missed by waiting.
+if (import.meta.env.PROD) void import('../../src/lib/webVitals.ts').then((v) => v.reportWebVitals('/api/vitals'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

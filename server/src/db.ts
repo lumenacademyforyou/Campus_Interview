@@ -2,6 +2,8 @@ import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { telemetry } from './otel.ts';
+import type { PgClientLike } from './telemetry.ts';
 
 /**
  * Postgres with the platform's tenancy model: every tenant table has RLS keyed on app.tenant_id, and every request runs
@@ -63,10 +65,15 @@ const STATEMENT_TIMEOUT = process.env.DB_STATEMENT_TIMEOUT ?? '20s';
 function pgliteEngine(dataDir?: string): Engine {
   if (dataDir) mkdirSync(dataDir, { recursive: true });
   const db = dataDir ? new PGlite(dataDir) : new PGlite();
-  const conn = (tx: { query: PGlite['query']; exec: PGlite['exec'] }): Conn => ({
-    query: (sql, params) => tx.query(sql, params) as any,
-    exec: async (sql) => { await tx.exec(sql); },
-  });
+  // Every statement timed, and a child span of the request that ran it (telemetry.ts); nothing when telemetry is off.
+  telemetry.instrumentPgClient(db as unknown as PgClientLike);
+  const conn = (tx: { query: PGlite['query']; exec: PGlite['exec'] }): Conn => {
+    telemetry.instrumentPgClient(tx as unknown as PgClientLike);
+    return {
+      query: (sql, params) => tx.query(sql, params) as any,
+      exec: async (sql) => { await tx.exec(sql); },
+    };
+  };
   return {
     kind: 'pglite',
     transaction: (fn) => db.transaction((tx) => fn(conn(tx))),
@@ -90,6 +97,11 @@ function postgresEngine(url: string): Engine {
   });
   // An idle client that loses its connection must not take the process down with it.
   pool.on('error', (e) => console.error('[db] idle client error', e.message));
+  // Every statement timed and traced, and the pool's connections in use, idle and waiting (telemetry.ts).
+  if (telemetry.metrics || telemetry.traces) {
+    pool.on('connect', (client) => telemetry.instrumentPgClient(client));
+    telemetry.observePool(pool);
+  }
   // The pg driver writes every JS array as a Postgres array literal; PGlite asks the server for each parameter's type
   // and writes JSON for a json or jsonb parameter. To behave the same, a statement that binds an array or object
   // learns its parameter types once (PREPARE, then pg_prepared_statements), and JSON-encodes the json ones.

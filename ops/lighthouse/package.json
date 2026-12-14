@@ -1,0 +1,8 @@
+{
+  "name": "lighthouse-budgets",
+  "private": true,
+  "description": "Lighthouse CI, pinned with its own lockfile and installed only by the budgets step in CI, so the app's own install stays lean.",
+  "devDependencies": {
+    "@lhci/cli": "0.17.0"
+  }
+}

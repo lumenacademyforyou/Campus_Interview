@@ -6,3 +6,4 @@ data/
 # Confidential answer keys must never be committed (spec §0)
 **/answer-key*
 **/*key*.pdf
+.lighthouseci/

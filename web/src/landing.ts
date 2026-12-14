@@ -1,5 +1,6 @@
 import './index.css';
 import { BACKDROP_HTML } from './ui/art.ts';
+import { initUxMotion } from './lib/uxMotion.ts';
 
 // The same drifting backdrop as the apps.
 const bd = document.createElement('div');
@@ -24,17 +25,11 @@ btn?.addEventListener('click', () => {
 });
 sync();
 
-const reveal = document.querySelectorAll<HTMLElement>('[data-reveal]');
-if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  reveal.forEach((el, i) => { el.style.opacity = '0'; el.style.animationDelay = `${(i % 4) * 70}ms`; });
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      const el = e.target as HTMLElement;
-      el.style.opacity = '';
-      el.classList.add('animate-fade-up');
-      io.unobserve(el);
-    }
-  }, { threshold: 0.15 });
-  reveal.forEach((el) => io.observe(el));
-}
+// The motion layer the apps share: [data-reveal] sections wipe in through a mask as they scroll into view (what is on
+// screen at load is shown at once, so nothing waits blank), the theme icon crossfades, and nothing moves for visitors
+// who ask for reduced motion.
+initUxMotion({ icons: '.icon' });
+
+// Real visitors' Core Web Vitals (lib/webVitals.ts), only from a real build: its own small chunk, loaded after the first
+// render so it never delays it. The library reads the browser's buffered timings, so nothing is missed by waiting.
+if (import.meta.env.PROD) void import('./lib/webVitals.ts').then((v) => v.reportWebVitals('/api/vitals'));

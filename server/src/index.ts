@@ -72,6 +72,7 @@ async function serve(alone: boolean) {
   const { createApp, startDraining } = await import('./app.ts');
   const { startJobs, stopJobs } = await import('./jobs.ts');
   const { closeDb, dbKind } = await import('./db.ts');
+  const { telemetry } = await import('./otel.ts');
   const app = await createApp();
   if (config.jobs) startJobs();
   const server = app.listen(config.port, () => { if (alone) console.log(`Campus API on http://localhost:${config.port} (${dbKind()})`); });
@@ -95,6 +96,8 @@ async function serve(alone: boolean) {
     await stopJobs();
     // The embedded database must be closed to flush its last writes to disk.
     await closeDb();
+    // The last minute of metrics, and the spans and log lines still buffered, are sent before the process goes.
+    await telemetry.shutdown();
     process.exit(exitCode);
   }
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

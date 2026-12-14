@@ -26,6 +26,27 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Build and run the journey
         run: npm run e2e
+      # Lighthouse on a throttled phone against the production server as built above (compression, cache headers and
+      # the content security policy as served), three runs of four pages: the four scores, the Core Web Vitals and each
+      # page's weight must stay inside lighthouserc.json's budgets. Its tools are pinned in their own lockfile.
+      - name: Install the pinned Lighthouse CI
+        run: npm ci --prefix ops/lighthouse --no-audit --no-fund
+      - name: Start the production server for Lighthouse
+        run: |
+          APP_SECRET=$(openssl rand -hex 32) PUBLIC_URL=http://localhost:4320 PORT=4320 DATA_DIR="$RUNNER_TEMP/campus-lh" \
+            DEMO_SEED=on JOBS=off nohup npx tsx server/src/index.ts --production > "$RUNNER_TEMP/campus-lh.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4320/api/health >/dev/null && break; sleep 1; done
+          # The first request for each page warms the server; Lighthouse measures what a visitor after it gets.
+          for p in / /campus/sign-in /campus/d/campus-2027 /console/login; do curl -sf -o /dev/null "http://localhost:4320$p"; done
+      - name: Lighthouse budgets (scores, Core Web Vitals, page weight)
+        run: ops/lighthouse/node_modules/.bin/lhci autorun
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/reports
+          retention-days: 14
+          if-no-files-found: ignore
 
   # No secret reaches the repository unnoticed. The binary is pinned and checked against its published checksum.
   secrets:
