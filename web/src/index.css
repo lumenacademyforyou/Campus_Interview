@@ -34,6 +34,9 @@
   --color-brand-800: #133b85;
   --color-brand-900: #0f2e5c;
   --color-brand-950: #081a36;
+  /* A filled button under the pointer. The dark theme turns brand-700 into a light blue for words, so the fill steps
+     here instead; it is not redefined there, and white reads on it at 8.6:1 in every theme. */
+  --color-brand-strong: #1446a6;
 
   /* The logo's arc and its sun */
   --color-teal: #12c2c9;
@@ -114,7 +117,8 @@
   --color-brand-100: #1a3a6c;
   --color-brand-200: #24457a;
   --color-brand-500: #6ea3f2;
-  --color-brand-600: #3f7ee6;
+  /* The fill under a primary button's white words: #3f7ee6 gave them 3.9:1, this gives 5.2:1 (WCAG AA is 4.5:1). */
+  --color-brand-600: #2a68d6;
   --color-brand-700: #9cc2ff;
   --color-brand-900: #d9e6fb;
 

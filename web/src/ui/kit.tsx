@@ -57,7 +57,7 @@ export const Avatar = ({ name, className }: { name: string; className?: string }
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'tonal';
 const VARIANT: Record<Variant, string> = {
   // Disabled is Material's quiet grey, so its label stays readable and it never looks like a pressed primary.
-  primary: 'bg-brand-600 text-white shadow-elev-1 hover:bg-brand-700 hover:shadow-glow disabled:bg-sunken disabled:text-faint disabled:shadow-none',
+  primary: 'bg-brand-600 text-white shadow-elev-1 hover:bg-brand-strong hover:shadow-glow disabled:bg-sunken disabled:text-faint disabled:shadow-none',
   tonal: 'bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:text-faint',
   secondary: 'bg-surface text-ink border border-line-strong hover:bg-sunken hover:border-brand-400 disabled:text-faint',
   ghost: 'text-brand-700 hover:bg-brand-50 disabled:text-faint',

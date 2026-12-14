@@ -56,6 +56,7 @@ async function main() {
     await run('they sign in to the portal with their mobile', () => portal(page, base));
     await run('a page whose file drops once still opens; one that keeps failing offers a reload', () => droppedDownloads(page, base));
     await run('a scheduled candidate signs in on test day, answers and submits', () => testDay(page, base, ready));
+    await run('in the dark theme the primary button keeps its words at 4.5:1, under the pointer too', () => darkButton(page, base));
     await run('staff sign in, find the new candidate and export the list as Excel', () => consoleCheck(page, base, ready));
     if (problems.length) throw new Error(`The browser reported errors:\n  ${problems.join('\n  ')}`);
     ok = true;
@@ -190,6 +191,37 @@ async function testDay(page: Page, base: string, ready: Ready) {
   await page.getByRole('button', { name: 'Submit test' }).first().click();
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await page.waitForURL(/\/campus\/test\/submitted/);
+}
+
+// WCAG AA for the kit's primary button in the dark theme, measured on the console sign-in: its fill gave white words
+// 3.9:1 and its hover 1.8:1 before 14 Dec 2026. Nothing is submitted, and the theme goes back to the default after.
+async function darkButton(page: Page, base: string) {
+  const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = (rgb: string) => {
+    const [r, g, b] = (rgb.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!);
+  };
+  await page.goto(`${base}/console/login`);
+  await page.evaluate(() => localStorage.setItem('scored-theme', 'dark'));
+  await page.reload();
+  const button = page.locator('form button[type="submit"]');
+  try {
+    for (const state of ['at rest', 'under the pointer']) {
+      if (state === 'under the pointer') await button.hover();
+      await page.waitForTimeout(400); // past the colour transition
+      const seen = await button.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { theme: document.documentElement.dataset.theme, fill: style.backgroundColor, words: style.color };
+      });
+      if (seen.theme !== 'dark') throw new Error(`the sign-in is in the ${seen.theme} theme, not dark`);
+      if (!/^rgb\(/.test(seen.fill)) throw new Error(`the button's fill is ${seen.fill}, not a solid colour`);
+      const [hi, lo] = [lum(seen.words), lum(seen.fill)].sort((a, b) => b - a);
+      const ratio = (hi! + 0.05) / (lo! + 0.05);
+      if (ratio < 4.5) throw new Error(`${state}: ${seen.words} on ${seen.fill} is ${ratio.toFixed(2)}:1, under 4.5:1`);
+    }
+  } finally {
+    await page.evaluate(() => localStorage.removeItem('scored-theme'));
+  }
 }
 
 async function consoleCheck(page: Page, base: string, ready: Ready) {
