@@ -81,6 +81,7 @@ How it behaves in production:
 - **Several processes or servers.** With `DATABASE_URL`, run `WEB_CONCURRENCY` processes per machine and as many machines as needed behind a load balancer. Live monitor events cross between them through Postgres NOTIFY. Each scheduled job runs in one process at a time (a Postgres advisory lock); the message sender runs everywhere. A process that crashes is replaced by the primary. Two things stay per machine: uploads (`DATA_DIR/uploads`, so give every machine the same shared volume) and the sign-in rate limits (each process counts its own).
 - **Crashes:** an uncaught exception is logged and the process exits to be restarted clean, rather than serving in an unknown state.
 - **Observability:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, each process pushes request durations by declared route (never a URL, id or query), database statement timings, memory, CPU and event-loop delay, traces with each statement as a child span, and its JSON log lines carrying their trace (without the IP). The browsers send their Core Web Vitals to `POST /api/vitals`, counted by app and phone or desktop. The `campus-api` alerts, SLOs and dashboard are in the school management repository (`ops/observability`). Code: `server/src/telemetry.ts`, `server/src/otel.ts`.
+- **Container:** `docker build -t scored-campus .` builds the production image (the `Dockerfile` header shows how to run it); CI builds it, starts it as its unprivileged user and checks it serves and stops cleanly.
 
 In production OTPs are never shown on screen or written to the log.
 
@@ -91,6 +92,7 @@ npm run typecheck
 npm test                      # unit and API tests, embedded database
 DATABASE_URL=postgres://… npm test   # the same against Postgres (an empty database)
 npm run e2e                   # builds, then the whole journey in Chromium
+npm run hooks:install         # once per clone: typecheck, tests and a secret scan before each commit
 npm run loadtest              # 200 candidates on one session, through the real server
 CANDIDATES=1000 WEB_CONCURRENCY=4 DATABASE_URL=postgres://… npm run loadtest   # a thousand at once
 ```

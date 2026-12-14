@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "loadtest": "tsx server/scripts/loadtest.ts",
     "e2e": "npm run build && tsx e2e/journey.ts",
-    "setup-org": "tsx server/scripts/setup-org.ts"
+    "setup-org": "tsx server/scripts/setup-org.ts",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0",

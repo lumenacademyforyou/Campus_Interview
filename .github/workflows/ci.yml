@@ -48,6 +48,30 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The production image builds, starts as its unprivileged user, migrates its embedded database, serves the apps and
+  # answers its health and readiness checks, and stops cleanly on SIGTERM.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t scored-campus:ci .
+      - name: Start it and check it serves
+        run: |
+          docker run -d --name campus -p 4000:4000 -e APP_SECRET="$(openssl rand -hex 32)" -e PUBLIC_URL=http://localhost:4000 -e DEMO_SEED=off scored-campus:ci
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/api/health >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:4000/api/ready
+          curl -sfI http://localhost:4000/ | grep -i "content-type: text/html"
+          curl -sfI http://localhost:4000/campus/sign-in | grep -i "content-type: text/html"
+          test "$(docker exec campus id -un)" = node
+      - name: It stops cleanly
+        run: |
+          docker stop campus
+          test "$(docker inspect --format '{{.State.ExitCode}}' campus)" = 0
+      - if: failure()
+        run: docker logs campus 2>&1 | tail -80
+
   # No secret reaches the repository unnoticed. The binary is pinned and checked against its published checksum.
   secrets:
     runs-on: ubuntu-latest

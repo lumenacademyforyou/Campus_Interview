@@ -1,0 +1,33 @@
+#!/bin/sh
+# Pre-commit checks. Turn them on once per clone (npm run hooks:install), which runs
+#
+#   git config core.hooksPath .githooks
+#
+#   code or config staged  npm run typecheck and npm test (the unit suite, with the API on the embedded database)
+#   gitleaks on your PATH  the staged changes are scanned for secrets
+#
+# The browser journey and the Lighthouse budgets run in CI. The checks run on the working tree, so stage what you mean
+# to commit. Never use `git commit --no-verify` to get a red check through.
+set -e
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+finished=0
+trap '[ "$finished" = 1 ] || printf "\npre-commit: a check failed, so the commit was not made.\n" >&2' EXIT
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+run() { printf '\npre-commit: %s\n' "$*"; "$@"; }
+
+if printf '%s\n' "$staged" | grep -qE '^(server|web|shared|e2e)/|\.(ts|tsx|css|html|json|sql)$'; then
+  run npm run typecheck
+  run npm test
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  run gitleaks git --pre-commit --staged --redact --no-banner .
+else
+  printf '\npre-commit: gitleaks is not installed, so the secret scan runs in CI only.\n'
+fi
+
+finished=1

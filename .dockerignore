@@ -1,0 +1,19 @@
+# Allow-list: the build context holds only what the Dockerfile needs, so a new file (a .env, a database copy, a backup,
+# an answer key) cannot slip into an image by default. Add a path here only when the build needs it.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!web/
+!shared/
+!server/
+
+# Belt and braces inside the allowed paths.
+**/.env*
+**/node_modules
+**/dist
+**/*.test.ts
+**/*.test.tsx
+server/test/
+**/answer-key*
+**/*key*.pdf
