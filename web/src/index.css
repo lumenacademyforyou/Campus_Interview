@@ -117,8 +117,9 @@
   --color-brand-100: #1a3a6c;
   --color-brand-200: #24457a;
   --color-brand-500: #6ea3f2;
-  /* The fill under a primary button's white words: #3f7ee6 gave them 3.9:1, this gives 5.2:1 (WCAG AA is 4.5:1). */
-  --color-brand-600: #2a68d6;
+  /* The fill under a primary button's white words: #3f7ee6 gave them 3.9:1, this gives 4.8:1 (WCAG AA is 4.5:1), the
+     dark button blue of the NEET app and the Planner. */
+  --color-brand-600: #2f6fd8;
   --color-brand-700: #9cc2ff;
   --color-brand-900: #d9e6fb;
 
